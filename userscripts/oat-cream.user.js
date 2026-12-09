@@ -1,0 +1,3508 @@
+// ==UserScript==
+// @name         Oat Cream Reader (燕麦鼠尾草阅读样式)
+// @namespace    https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60
+// @version      0.8.5
+// @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 羊皮手记 / 烛火酒馆六套主题，支持酒馆 QR 风输入框统一工具栏（整合皮肤/IGS/天音小手机/自动总结流光提醒）、实体纸书排版、台词高亮与 MCP 跑团面板联动
+// @author       Custom Cream UI
+// @updateURL    https://gist.githubusercontent.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60/raw/oat-cream.user.js
+// @downloadURL  https://gist.githubusercontent.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60/raw/oat-cream.user.js
+// @match        https://antigravity.google/*
+// @match        https://*.antigravity.google/*
+// @match        https://antigravity.google.com/*
+// @match        https://antigravity.static.usercontent.goog/*
+// @match        https://*.antigravity.static.usercontent.goog/*
+// @match        https://*.scf.usercontent.goog/*
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_addValueChangeListener
+// @grant        GM_registerMenuCommand
+// @grant        GM_xmlhttpRequest
+// @grant        unsafeWindow
+// @connect      youshop.mutoyo.top
+// @run-at       document-start
+// ==/UserScript==
+
+(function () {
+  'use strict';
+
+  const IS_TOP = window.top === window.self;
+  const IS_MCP_APP_FRAME = /\.scf\.usercontent\.goog$/i.test(location.host || '');
+  const SCRIPT_VERSION = '0.8.5';
+  const QR_DOCK_ID = 'agy-cream-qr-dock';
+  const FRAME_ID = IS_TOP ? 'top' : `sub_${Math.random().toString(36).slice(2, 7)}`;
+  const PAGE_WIN = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
+  const HAS_UNSAFE_WIN = typeof unsafeWindow !== 'undefined' && unsafeWindow !== window;
+  const STORAGE_KEY = 'agy_cream_sage_prefs_v4';
+  const DIAG_REQ_KEY = 'agy_cream_diag_req_v1';
+  const DIAG_BUS_KEY = 'agy_cream_diag_bus_v1';
+  const BG_IMAGE_KEY = 'agy_cream_custom_bg_v1';
+  const HEADER_IMAGE_KEY = 'agy_cream_custom_header_v1';
+  const PAPERBOOK_BG_KEY = 'agy_cream_paperbook_bg_v1';
+  const PAPERBOOK_BG_URL = 'https://youshop.mutoyo.top/autoupload/mbc8m/20261129/ncIe/1086X1930/retouch_2026112918593093.jpg';
+  const STYLE_ID = 'agy-cream-sage-style';
+  const UI_HOST_ID = 'agy-cream-switcher-host';
+  const BG_LAYER_ID = 'agy-cream-bg-layer';
+
+  // =========================================================
+  // 主题色板仓库（燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 羊皮手记 / 烛火酒馆）
+  // =========================================================
+  const THEMES = {
+    sage: {
+      id: 'sage',
+      name: '燕麦鼠尾草',
+      iconType: 'leaf',
+      mode: 'light',
+      swatch: '#FAF6EE',
+      dot: '#768D71',
+      canvas: '#FAF6EE',
+      canvasRgb: '250, 246, 238',
+      sidebar: '#F4EFE4',
+      popover: '#FDFBF6',
+      preBg: '#F3ECE0',
+      oat: '#EFE8D8',
+      oatDeep: '#E8DFCE',
+      inputMatte: 'rgba(231, 222, 204, 0.56)',
+      inputMatteFocus: 'rgba(231, 222, 204, 0.80)',
+      codeBg: 'rgba(145, 130, 108, 0.11)',
+      text: '#3E3731',
+      strong: '#2E2823',
+      textSub: '#8F8274',
+      textMuted: '#B0A495',
+      accent: '#768D71',
+      accentText: '#FFFFFF',
+      accentSoft: 'rgba(118, 141, 113, 0.16)',
+      sidebarSec: 'rgba(138, 122, 102, 0.10)',
+      sidebarMuted: 'rgba(138, 122, 102, 0.055)',
+      hairline: 'rgba(138, 122, 102, 0.14)',
+      hairlineStrong: 'rgba(138, 122, 102, 0.23)',
+      scrim: 'rgba(62, 55, 49, 0.22)',
+      grainOpacity: '0.024',
+      panelBg: 'rgba(253, 251, 246, 0.94)',
+      panelShadow: '0 8px 26px rgba(76, 62, 44, 0.12)',
+      dialogue: '#A14B33',
+      dialogueQuote: 'rgba(161, 75, 51, 0.62)',
+      dialogueAlt: '#735382',
+      dialogueAltQuote: 'rgba(115, 83, 130, 0.58)',
+      stripes: false,
+      lace: false,
+      trpgDecor: ''
+    },
+    night: {
+      id: 'night',
+      name: '雾夜冷灰',
+      iconType: 'moon',
+      mode: 'dark',
+      swatch: '#16181C',
+      dot: '#88A3B0',
+      canvas: '#16181C',
+      canvasRgb: '22, 24, 28',
+      sidebar: '#121418',
+      popover: '#1E2126',
+      preBg: '#1B1E23',
+      oat: '#21252B',
+      oatDeep: '#2A2F37',
+      inputMatte: 'rgba(36, 40, 48, 0.78)',
+      inputMatteFocus: 'rgba(43, 48, 57, 0.92)',
+      codeBg: 'rgba(216, 224, 236, 0.085)',
+      text: '#D8DEE8',
+      strong: '#ECF0F6',
+      textSub: '#8E97A6',
+      textMuted: '#667080',
+      accent: '#88A3B0',
+      accentText: '#121519',
+      accentSoft: 'rgba(136, 163, 176, 0.16)',
+      sidebarSec: 'rgba(216, 224, 236, 0.08)',
+      sidebarMuted: 'rgba(216, 224, 236, 0.045)',
+      hairline: 'rgba(216, 224, 236, 0.09)',
+      hairlineStrong: 'rgba(216, 224, 236, 0.17)',
+      scrim: 'rgba(6, 8, 12, 0.52)',
+      grainOpacity: '0.025',
+      panelBg: 'rgba(28, 31, 37, 0.94)',
+      panelShadow: '0 10px 28px rgba(0, 0, 0, 0.42)',
+      dialogue: '#E5BA90',
+      dialogueQuote: 'rgba(229, 186, 144, 0.60)',
+      dialogueAlt: '#C6A8DE',
+      dialogueAltQuote: 'rgba(198, 168, 222, 0.58)',
+      stripes: false,
+      lace: false,
+      trpgDecor: ''
+    },
+    utopia: {
+      id: 'utopia',
+      name: '少女乌托邦',
+      iconType: 'sparkle',
+      mode: 'light',
+      swatch: '#F6F7FC',
+      dot: '#84A9DC',
+      canvas: '#FAF9F6',
+      canvasRgb: '250, 249, 246',
+      sidebar: '#F3F5FB',
+      popover: '#FFFDFB',
+      preBg: '#F1F4FA',
+      oat: '#EDF2FA',
+      oatDeep: '#E2EBF8',
+      inputMatte: 'rgba(241, 245, 252, 0.78)',
+      inputMatteFocus: 'rgba(246, 249, 255, 0.92)',
+      codeBg: 'rgba(132, 169, 220, 0.13)',
+      text: '#3C4354',
+      strong: '#2A3142',
+      textSub: '#7F8AA1',
+      textMuted: '#A7B0C2',
+      accent: '#7FA5DB',
+      accentText: '#FFFFFF',
+      accentSoft: 'rgba(127, 165, 219, 0.18)',
+      sidebarSec: 'rgba(127, 165, 219, 0.12)',
+      sidebarMuted: 'rgba(127, 165, 219, 0.065)',
+      hairline: 'rgba(127, 165, 219, 0.18)',
+      hairlineStrong: 'rgba(127, 165, 219, 0.30)',
+      scrim: 'rgba(54, 62, 82, 0.22)',
+      grainOpacity: '0.016',
+      panelBg: 'rgba(255, 253, 251, 0.95)',
+      panelShadow: '0 8px 26px rgba(96, 120, 162, 0.14)',
+      dialogue: '#B25B78',
+      dialogueQuote: 'rgba(178, 91, 120, 0.60)',
+      dialogueAlt: '#6B659E',
+      dialogueAltQuote: 'rgba(107, 101, 158, 0.58)',
+      stripes: true,
+      lace: true,
+      trpgDecor: ''
+    },
+    paperbook: {
+      id: 'paperbook',
+      name: '纸书黄页',
+      iconType: 'book',
+      mode: 'light',
+      swatch: '#EFE6D5',
+      dot: '#275292',
+      canvas: '#EFE6D5',
+      canvasRgb: '239, 225, 198',
+      sidebar: '#E8DCC6',
+      popover: '#F5EDE0',
+      preBg: 'rgba(74, 58, 42, 0.055)',
+      oat: '#E8DEC9',
+      oatDeep: '#DFD2B8',
+      inputMatte: 'rgba(239, 225, 198, 0.72)',
+      inputMatteFocus: 'rgba(248, 240, 224, 0.90)',
+      codeBg: 'rgba(74, 58, 42, 0.09)',
+      text: '#2C2927',
+      strong: '#1A1816',
+      textSub: '#7A6855',
+      textMuted: '#968E86',
+      accent: '#6B5642',
+      accentText: '#FAF5EB',
+      accentSoft: 'rgba(74, 58, 42, 0.12)',
+      sidebarSec: 'rgba(74, 58, 42, 0.095)',
+      sidebarMuted: 'rgba(74, 58, 42, 0.045)',
+      hairline: 'rgba(74, 58, 42, 0.18)',
+      hairlineStrong: 'rgba(74, 58, 42, 0.36)',
+      scrim: 'rgba(54, 43, 32, 0.24)',
+      grainOpacity: '0.022',
+      panelBg: 'rgba(245, 237, 224, 0.96)',
+      panelShadow: '0 6px 24px rgba(54, 43, 32, 0.14)',
+      dialogue: '#275292',
+      dialogueQuote: 'rgba(39, 82, 146, 0.62)',
+      dialogueAlt: '#736478',
+      dialogueAltQuote: 'rgba(115, 100, 120, 0.58)',
+      stripes: false,
+      lace: false,
+      trpgDecor: 'paperbook'
+    },
+    parchment: {
+      id: 'parchment',
+      name: '羊皮手记',
+      iconType: 'd20',
+      mode: 'light',
+      swatch: '#F3EAD8',
+      dot: '#9E4735',
+      canvas: '#F3EAD8',
+      canvasRgb: '243, 234, 216',
+      sidebar: '#EAE0CB',
+      popover: '#F9F4E8',
+      preBg: '#EBE1CD',
+      oat: '#E7DAC2',
+      oatDeep: '#DDD0B5',
+      inputMatte: 'rgba(222, 207, 180, 0.56)',
+      inputMatteFocus: 'rgba(222, 207, 180, 0.80)',
+      codeBg: 'rgba(136, 106, 68, 0.12)',
+      text: '#352B23',
+      strong: '#231B15',
+      textSub: '#7E6D5A',
+      textMuted: '#A4937D',
+      accent: '#9E4735',
+      accentText: '#FDF9F2',
+      accentSoft: 'rgba(158, 71, 53, 0.14)',
+      sidebarSec: 'rgba(138, 108, 72, 0.11)',
+      sidebarMuted: 'rgba(138, 108, 72, 0.06)',
+      hairline: 'rgba(138, 108, 72, 0.16)',
+      hairlineStrong: 'rgba(138, 108, 72, 0.28)',
+      scrim: 'rgba(48, 36, 24, 0.26)',
+      grainOpacity: '0.034',
+      panelBg: 'rgba(249, 244, 232, 0.95)',
+      panelShadow: '0 8px 26px rgba(72, 52, 30, 0.14)',
+      dialogue: '#963B27',
+      dialogueQuote: 'rgba(150, 59, 39, 0.60)',
+      dialogueAlt: '#6E4B7C',
+      dialogueAltQuote: 'rgba(110, 75, 124, 0.58)',
+      stripes: false,
+      lace: false,
+      trpgDecor: 'parchment'
+    },
+    tavern: {
+      id: 'tavern',
+      name: '烛火酒馆',
+      iconType: 'flame',
+      mode: 'dark',
+      swatch: '#1A1714',
+      dot: '#C99552',
+      canvas: '#1A1714',
+      canvasRgb: '26, 23, 20',
+      sidebar: '#14110F',
+      popover: '#24201B',
+      preBg: '#201C18',
+      oat: '#27221D',
+      oatDeep: '#312B24',
+      inputMatte: 'rgba(42, 36, 30, 0.80)',
+      inputMatteFocus: 'rgba(52, 44, 36, 0.92)',
+      codeBg: 'rgba(218, 192, 152, 0.10)',
+      text: '#E3DACB',
+      strong: '#F5EDE0',
+      textSub: '#9E907E',
+      textMuted: '#736757',
+      accent: '#C99552',
+      accentText: '#1A1612',
+      accentSoft: 'rgba(201, 149, 82, 0.17)',
+      sidebarSec: 'rgba(218, 192, 152, 0.085)',
+      sidebarMuted: 'rgba(218, 192, 152, 0.048)',
+      hairline: 'rgba(218, 192, 152, 0.11)',
+      hairlineStrong: 'rgba(218, 192, 152, 0.21)',
+      scrim: 'rgba(8, 6, 4, 0.58)',
+      grainOpacity: '0.028',
+      panelBg: 'rgba(34, 30, 25, 0.95)',
+      panelShadow: '0 10px 30px rgba(0, 0, 0, 0.48)',
+      dialogue: '#E8B57A',
+      dialogueQuote: 'rgba(232, 181, 122, 0.60)',
+      dialogueAlt: '#C9A4DE',
+      dialogueAltQuote: 'rgba(201, 164, 222, 0.58)',
+      stripes: false,
+      lace: false,
+      trpgDecor: 'tavern'
+    }
+  };
+
+  const DEFAULT_PREFS = {
+    enabled: true,
+    theme: 'sage',              // 'sage' | 'night' | 'utopia' | 'paperbook' | 'parchment' | 'tavern'
+    composerStyle: 'matte',     // 'matte' (柔雾融纸) | 'stationery' (信纸细底线)
+    dialogueHighlight: 'theme', // 'off' | 'theme' (随主题) | 'cinnabar' (统一朱赭)
+    paragraphIndent: false,     // 全局正文首行缩进 2em（全部皮肤通用）
+    fontSize: 12.5,
+    fontWeight: 400,            // 字重（300 细 / 400 标准 / 500 中等 / 600 偏粗）
+    lineHeight: 1.78,           // 行距（1.65 / 1.78 / 1.92 / 2.08）
+    paragraphGap: 0.75,         // 段距 em（0.45 / 0.75 / 1.05 / 1.4）
+    paperGrain: true,
+    showFab: true,
+    dockMode: 'composer',       // 'composer' (酒馆 QR 风输入框顶栏) | 'fab' (右侧悬浮球)
+    fabTop: 64,
+    veilLevel: 'mid'            // 'clear' (0.60) | 'mid' (0.78) | 'soft' (0.89)
+  };
+
+  const VEIL_MAP = {
+    clear: 0.60,
+    mid: 0.78,
+    soft: 0.89
+  };
+
+  function gmGet(key, fallback) {
+    try {
+      const val = typeof GM_getValue === 'function' ? GM_getValue(key, fallback) : localStorage.getItem(key);
+      return val === null || val === undefined ? fallback : val;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function gmSet(key, val) {
+    try {
+      if (typeof GM_setValue === 'function') GM_setValue(key, val);
+      else localStorage.setItem(key, val);
+    } catch { /* ignore */ }
+  }
+
+  function normalizePrefs(raw) {
+    try {
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : (raw && typeof raw === 'object' ? raw : {});
+      const merged = { ...DEFAULT_PREFS, ...parsed };
+      if (!THEMES[merged.theme]) merged.theme = 'sage';
+      if (!VEIL_MAP[merged.veilLevel]) merged.veilLevel = 'mid';
+      if (!['off', 'theme', 'cinnabar'].includes(merged.dialogueHighlight)) merged.dialogueHighlight = 'theme';
+      if (!['composer', 'fab'].includes(merged.dockMode)) merged.dockMode = 'composer';
+      if (typeof merged.fontSize !== 'number' || !Number.isFinite(merged.fontSize)) merged.fontSize = DEFAULT_PREFS.fontSize;
+      if (typeof merged.fontWeight !== 'number' || !Number.isFinite(merged.fontWeight) || merged.fontWeight < 100 || merged.fontWeight > 900) merged.fontWeight = DEFAULT_PREFS.fontWeight;
+      if (typeof merged.lineHeight !== 'number' || !Number.isFinite(merged.lineHeight)) merged.lineHeight = DEFAULT_PREFS.lineHeight;
+      if (typeof merged.paragraphGap !== 'number' || !Number.isFinite(merged.paragraphGap)) merged.paragraphGap = DEFAULT_PREFS.paragraphGap;
+      return merged;
+    } catch {
+      return { ...DEFAULT_PREFS };
+    }
+  }
+
+  function prefsEqual(a, b) {
+    if (a === b) return true;
+    if (!a || !b) return false;
+    const keys = Object.keys(DEFAULT_PREFS);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (a[k] !== b[k]) return false;
+    }
+    return true;
+  }
+
+  function getImgSig(val) {
+    if (!val || typeof val !== 'string') return '';
+    return `${val.length}:${val.slice(-16)}`;
+  }
+
+  function loadPrefs() {
+    const saved = gmGet(STORAGE_KEY, null);
+    if (!saved) return { ...DEFAULT_PREFS };
+    return normalizePrefs(saved);
+  }
+
+  function savePrefs(next) {
+    gmSet(STORAGE_KEY, JSON.stringify(next));
+  }
+
+  let prefs = loadPrefs();
+  let customBg = gmGet(BG_IMAGE_KEY, '') || '';
+  let customHeader = gmGet(HEADER_IMAGE_KEY, '') || '';
+  let paperbookBg = gmGet(PAPERBOOK_BG_KEY, '') || '';
+  let paperbookBgFetching = false;
+  let lastAppliedSyncTs = 0;
+  let lastForwardedSyncTs = 0;
+
+  function syncPrefsFromStorage() {
+    let changed = false;
+    const nextPrefs = loadPrefs();
+    if (!prefsEqual(prefs, nextPrefs)) {
+      prefs = nextPrefs;
+      changed = true;
+    }
+    const nextBg = gmGet(BG_IMAGE_KEY, '') || '';
+    if (nextBg !== customBg) {
+      customBg = nextBg;
+      changed = true;
+    }
+    const nextHeader = gmGet(HEADER_IMAGE_KEY, '') || '';
+    if (nextHeader !== customHeader) {
+      customHeader = nextHeader;
+      changed = true;
+    }
+    const nextPb = gmGet(PAPERBOOK_BG_KEY, '') || '';
+    if (nextPb !== paperbookBg) {
+      paperbookBg = nextPb;
+      if (prefs.theme === 'paperbook') changed = true;
+    }
+    return changed;
+  }
+
+  // 实体纸书透字页底图自动拉取并本地 DataURL 缓存（绕过 Google CSP img-src，离线秒开）
+  function ensurePaperbookBgCached() {
+    if (paperbookBg || paperbookBgFetching) return;
+    if (typeof GM_xmlhttpRequest !== 'function') return;
+    paperbookBgFetching = true;
+    try {
+      GM_xmlhttpRequest({
+        method: 'GET',
+        url: PAPERBOOK_BG_URL,
+        responseType: 'blob',
+        onload: (res) => {
+          paperbookBgFetching = false;
+          if (!res || res.status < 200 || res.status >= 300 || !res.response) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const rawUrl = String(reader.result || '');
+            if (!rawUrl.startsWith('data:image/')) return;
+            const img = new Image();
+            img.onload = () => {
+              try {
+                const maxW = 960;
+                const scale = img.width > maxW ? maxW / img.width : 1;
+                const w = Math.max(1, Math.round(img.width * scale));
+                const h = Math.max(1, Math.round(img.height * scale));
+                const c = document.createElement('canvas');
+                c.width = w;
+                c.height = h;
+                c.getContext('2d').drawImage(img, 0, 0, w, h);
+                const compressed = c.toDataURL('image/jpeg', 0.84);
+                paperbookBg = compressed;
+                gmSet(PAPERBOOK_BG_KEY, compressed);
+                if (prefs.theme === 'paperbook') applyTheme();
+              } catch {
+                paperbookBg = rawUrl;
+                gmSet(PAPERBOOK_BG_KEY, rawUrl);
+                if (prefs.theme === 'paperbook') applyTheme();
+              }
+            };
+            img.src = rawUrl;
+          };
+          reader.readAsDataURL(res.response);
+        },
+        onerror: () => { paperbookBgFetching = false; },
+        ontimeout: () => { paperbookBgFetching = false; }
+      });
+    } catch {
+      paperbookBgFetching = false;
+    }
+  }
+
+  // 少女乌托邦淡蓝蕾丝花边 & 羊皮手记古典卷轴细纹 SVG DataURL（纯几何矢量，零外链）
+  const UTOPIA_LACE_SVG = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='9' viewBox='0 0 36 9'%3E%3Cpath d='M0 0 Q9 8.5 18 0 Q27 8.5 36 0' fill='none' stroke='%2384A9DC' stroke-opacity='0.34' stroke-width='1.1'/%3E%3Ccircle cx='9' cy='4.2' r='1.1' fill='%23E7B8C8' fill-opacity='0.55'/%3E%3Ccircle cx='27' cy='4.2' r='1.1' fill='%23A8C3EC' fill-opacity='0.55'/%3E%3C/svg%3E\")";
+  const PARCHMENT_FILIGREE_SVG = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='8' viewBox='0 0 48 8'%3E%3Cpath d='M0 4 H18 M30 4 H48' stroke='%239E7C4E' stroke-opacity='0.30' stroke-width='0.9'/%3E%3Cpath d='M24 1.3 L27.3 4 L24 6.7 L20.7 4 Z' fill='none' stroke='%239E7C4E' stroke-opacity='0.46' stroke-width='0.9'/%3E%3Ccircle cx='24' cy='4' r='0.95' fill='%239E4735' fill-opacity='0.55'/%3E%3C/svg%3E\")";
+
+  function resolveDialoguePalette(t, mode) {
+    const isDark = t.mode === 'dark';
+    if (mode === 'cinnabar') {
+      return isDark
+        ? {
+            speech: '#E8B57A',
+            quote: 'rgba(232, 181, 122, 0.60)',
+            alt: '#C9A4DE',
+            altQuote: 'rgba(201, 164, 222, 0.58)'
+          }
+        : {
+            speech: '#9A3F26',
+            quote: 'rgba(154, 63, 38, 0.60)',
+            alt: '#6E4B7C',
+            altQuote: 'rgba(110, 75, 124, 0.58)'
+          };
+    }
+    return {
+      speech: t.dialogue,
+      quote: t.dialogueQuote,
+      alt: t.dialogueAlt,
+      altQuote: t.dialogueAltQuote
+    };
+  }
+
+  function buildCSS(p) {
+    if (!p.enabled) return '';
+    const t = THEMES[p.theme] || THEMES.sage;
+    const isDark = t.mode === 'dark';
+    const hasBgImg = !!customBg;
+    const isPaperbook = t.trpgDecor === 'paperbook';
+    const hasEffectiveBg = hasBgImg || isPaperbook;
+    const effectiveBgUrl = hasBgImg ? customBg : (isPaperbook ? (paperbookBg || PAPERBOOK_BG_URL) : '');
+    const hasHeaderImg = !!customHeader;
+    const veilAlpha = VEIL_MAP[p.veilLevel] || 0.78;
+    const dlg = resolveDialoguePalette(t, p.dialogueHighlight);
+    const dlgWeightShadow = isDark ? '0 0 0.3px currentColor' : '0 0 0.35px currentColor';
+
+    const composerCoreList = [
+      'html body .surface-composer-card',
+      'html body .surface-composer > .surface-composer-card',
+      'html body [id="antigravity.agentSidePanelInputBox"] .surface-composer-card',
+      'html body [id="antigravity.agentSidePanelInputBox"] > div.bg-card'
+    ];
+    const composerCoreSel = composerCoreList.join(',\n      ');
+    const composerCoreFocusSel = composerCoreList.map(s => `${s}:focus-within`).join(',\n      ');
+
+    // 彻底剥离 Antigravity 原生双层输入框外框（绝不使用 CSS 规范禁止的嵌套 :has()，防整块规则被 Chromium 静默丢弃）
+    const composerGlowKill = `
+      html body #antigravity\\.agentSidePanelInputBox,
+      html body [id="antigravity.agentSidePanelInputBox"],
+      html body .surface-composer,
+      html body .surface-composer.bg-card-border,
+      html body .agy-floating-composer-pill.surface-composer,
+      html body .agy-floating-composer-expanded .surface-composer,
+      html body .surface-composer:hover,
+      html body .surface-composer:focus-within,
+      html body [id="antigravity.agentSidePanelInputBox"]:hover,
+      html body [id="antigravity.agentSidePanelInputBox"]:focus-within,
+      html body .voice-glow-ring {
+        background: transparent !important;
+        background-color: transparent !important;
+        background-image: none !important;
+        border: 0 solid transparent !important;
+        border-width: 0 !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        outline: none !important;
+        box-shadow: none !important;
+        --tw-ring-shadow: 0 0 #0000 !important;
+        --tw-ring-offset-shadow: 0 0 #0000 !important;
+      }
+      html body .voice-glow-ring {
+        display: none !important;
+      }
+      html body #antigravity\\.agentSidePanelInputBox::before,
+      html body #antigravity\\.agentSidePanelInputBox::after,
+      html body .surface-composer::before,
+      html body .surface-composer::after,
+      html body .surface-composer-card::before,
+      html body .surface-composer-card::after {
+        content: none !important;
+        display: none !important;
+        background: none !important;
+        border: none !important;
+        box-shadow: none !important;
+      }
+    `;
+
+    const composerInnerReset = `
+      html body .surface-composer-card > div,
+      html body .surface-composer-card > div.relative.w-full,
+      html body div:has(> [contenteditable="true"]) {
+        background: transparent !important;
+        background-color: transparent !important;
+        border: none !important;
+        outline: none !important;
+        box-shadow: none !important;
+        --tw-ring-shadow: 0 0 #0000 !important;
+        --tw-ring-offset-shadow: 0 0 #0000 !important;
+      }
+    `;
+
+    const composerDockReserveCSS = (!IS_TOP && p.dockMode === 'composer')
+      ? `
+      html body #antigravity\\.agentSidePanelInputBox,
+      html body [id="antigravity.agentSidePanelInputBox"] {
+        padding-top: 34px !important;
+      }
+      `
+      : '';
+
+    const composerRule = (p.composerStyle === 'stationery'
+      ? `
+        ${composerGlowKill}
+        ${composerDockReserveCSS}
+        ${composerCoreSel} {
+          background: transparent !important;
+          background-color: transparent !important;
+          border: none !important;
+          border-bottom: 1.2px solid var(--cream-hairline-strong) !important;
+          border-radius: 0 !important;
+          overflow: hidden !important;
+          outline: none !important;
+          box-shadow: none !important;
+          --tw-ring-shadow: 0 0 #0000 !important;
+          --tw-ring-offset-shadow: 0 0 #0000 !important;
+          backdrop-filter: none !important;
+          -webkit-backdrop-filter: none !important;
+        }
+        ${composerCoreFocusSel} {
+          border-bottom-color: var(--cream-accent) !important;
+        }
+        ${composerInnerReset}
+      `
+      : `
+        ${composerGlowKill}
+        ${composerDockReserveCSS}
+        ${composerCoreSel} {
+          background: var(--cream-input-matte) !important;
+          background-color: var(--cream-input-matte) !important;
+          border: 1px solid transparent !important;
+          outline: none !important;
+          border-radius: 20px !important;
+          overflow: hidden !important;
+          box-shadow: none !important;
+          --tw-ring-shadow: 0 0 #0000 !important;
+          --tw-ring-offset-shadow: 0 0 #0000 !important;
+          backdrop-filter: blur(8px) !important;
+          -webkit-backdrop-filter: blur(8px) !important;
+          transition: background-color 0.2s ease, border-color 0.2s ease !important;
+        }
+        ${composerCoreFocusSel} {
+          background: var(--cream-input-matte-focus) !important;
+          background-color: var(--cream-input-matte-focus) !important;
+          border-color: var(--cream-hairline-strong) !important;
+        }
+        ${composerInnerReset}
+      `);
+
+    // 少女乌托邦专属：去掉眼花竖条纹，改用顶部一抹极轻淡雾蓝→奶油纸渐变 + 顶部细蕾丝
+    const utopiaDecorCSS = (!hasBgImg && t.stripes)
+      ? `
+        html, body, [class*="bg-shell"], [class*="bg-background"] {
+          background-color: #FBF9F6 !important;
+          background-image: linear-gradient(
+            180deg,
+            rgba(227, 236, 251, 0.55) 0px,
+            rgba(246, 248, 253, 0.25) 72px,
+            rgba(251, 249, 246, 0) 150px
+          ) !important;
+          background-attachment: fixed !important;
+        }
+      `
+      : '';
+
+    const laceBorderCSS = t.lace
+      ? `
+        .app-container header::after,
+        .app-container [role="banner"]::after,
+        body.theme-standalone::after {
+          content: "";
+          position: fixed;
+          top: ${IS_TOP ? '48px' : '0px'};
+          left: 0;
+          right: 0;
+          height: 9px;
+          pointer-events: none;
+          z-index: 99980;
+          background-image: ${UTOPIA_LACE_SVG};
+          background-repeat: repeat-x;
+          background-position: top center;
+          opacity: 0.9;
+        }
+      `
+      : '';
+
+    // 跑团与纸书主题专属克制氛围装饰（纸书黄页实体排版 / 羊皮手记古典卷轴细纹 / 烛火酒馆顶部炉火微光晕）
+    const trpgDecorCSS = t.trpgDecor === 'paperbook'
+      ? `
+        /* 仿纸质书正文排版（移植自 纸书·无书脊黄，行距/段距跟随面板调节） */
+        [data-markdown-root], .prose, [class*="markdown" i] {
+          letter-spacing: 0.055em !important;
+          text-align: justify !important;
+          text-justify: inter-ideograph !important;
+        }
+        em {
+          font-style: normal !important;
+          color: #6E6760 !important;
+        }
+        h1, h2, h3 {
+          text-align: center !important;
+          text-indent: 0 !important;
+          letter-spacing: 0.16em !important;
+          color: #1F1D1B !important;
+        }
+        blockquote {
+          text-indent: 0 !important;
+          background: rgba(44, 41, 39, 0.032) !important;
+          border-left: 2px solid rgba(44, 41, 39, 0.25) !important;
+          border-radius: 0 !important;
+          padding: 6px 12px !important;
+          color: #6E6760 !important;
+        }
+        hr {
+          border: none !important;
+          height: auto !important;
+          background: none !important;
+          text-align: center !important;
+          margin: 1.35em 0 !important;
+          opacity: 0.58 !important;
+        }
+        hr::after {
+          content: "✦   ✦   ✦";
+          display: inline-block;
+          font-size: 10.5px;
+          letter-spacing: 0.38em;
+          color: #968E86;
+        }
+        /* 思维链 / 工具调用 -> 书页批注风 */
+        details,
+        [class*="thought" i], [class*="thinking" i],
+        [class*="tool-call" i], [class*="toolCall"] {
+          background: rgba(44, 41, 39, 0.028) !important;
+          border-left: 2px solid rgba(44, 41, 39, 0.24) !important;
+          border-top: 1px dashed rgba(44, 41, 39, 0.12) !important;
+          border-bottom: 1px dashed rgba(44, 41, 39, 0.12) !important;
+          padding: 6px 10px 6px 12px !important;
+          color: #6E6760 !important;
+        }
+        /* 顶栏融入书页 */
+        .app-container header,
+        .app-container [role="banner"] {
+          background-color: rgba(239, 225, 198, 0.92) !important;
+          border-bottom: 1px solid rgba(74, 58, 42, 0.16) !important;
+        }
+        /* 纸书沉浸隐藏滚动条 */
+        ::-webkit-scrollbar { width: 0 !important; height: 0 !important; display: none !important; }
+      `
+      : t.trpgDecor === 'parchment'
+      ? `
+        ${!hasBgImg ? `
+        html, body, [class*="bg-shell"], [class*="bg-background"] {
+          background-color: ${t.canvas} !important;
+          background-image: linear-gradient(
+            180deg,
+            rgba(180, 146, 98, 0.11) 0px,
+            rgba(243, 234, 216, 0) 96px
+          ) !important;
+          background-attachment: fixed !important;
+        }
+        ` : ''}
+        .app-container header::after,
+        .app-container [role="banner"]::after,
+        body.theme-standalone::after {
+          content: "";
+          position: fixed;
+          top: ${IS_TOP ? '48px' : '0px'};
+          left: 0;
+          right: 0;
+          height: 8px;
+          pointer-events: none;
+          z-index: 99980;
+          background-image: ${PARCHMENT_FILIGREE_SVG};
+          background-repeat: repeat-x;
+          background-position: top center;
+          opacity: 0.85;
+        }
+        blockquote {
+          background: rgba(158, 71, 53, 0.045) !important;
+          border-left: 2px solid var(--cream-accent) !important;
+          border-radius: 0 7px 7px 0 !important;
+          padding: 5px 10px !important;
+        }
+        hr {
+          border: none !important;
+          border-top: 1px solid var(--cream-hairline-strong) !important;
+        }
+      `
+      : t.trpgDecor === 'tavern'
+      ? `
+        ${!hasBgImg ? `
+        html, body, [class*="bg-shell"], [class*="bg-background"] {
+          background-color: ${t.canvas} !important;
+          background-image: radial-gradient(
+            ellipse 90% 170px at 50% 0%,
+            rgba(201, 149, 82, 0.10),
+            rgba(26, 23, 20, 0) 74%
+          ) !important;
+          background-attachment: fixed !important;
+        }
+        ` : ''}
+        blockquote {
+          background: rgba(201, 149, 82, 0.06) !important;
+          border-left: 2px solid var(--cream-accent) !important;
+          border-radius: 0 7px 7px 0 !important;
+          padding: 5px 10px !important;
+        }
+        hr {
+          border: none !important;
+          border-top: 1px solid var(--cream-hairline-strong) !important;
+        }
+      `
+      : '';
+
+    // 全局正文首行缩进（全部皮肤通用，严格跳过引用/列表/思考栏/用户输入）
+    const paragraphIndentCSS = p.paragraphIndent
+      ? `
+        [data-markdown-root] p,
+        .prose p,
+        [class*="markdown" i] p {
+          text-indent: 2em !important;
+        }
+        blockquote p,
+        li p,
+        td p,
+        th p,
+        details p,
+        pre p,
+        [class*="thought" i] p,
+        [class*="thinking" i] p,
+        [class*="tool-call" i] p,
+        [class*="toolCall"] p,
+        [data-testid="user-message-content"] p,
+        [contenteditable="true"] p {
+          text-indent: 0 !important;
+        }
+      `
+      : '';
+
+    // 精装书感台词高亮（基于 CSS Custom Highlight API，零 DOM 改写，直接写入字面色值防旧内核 var 继承问题）
+    const dialogueHighlightCSS = p.dialogueHighlight !== 'off'
+      ? `
+        ::highlight(agy-dlg-speech) {
+          color: ${dlg.speech};
+          text-shadow: ${dlgWeightShadow};
+        }
+        ::highlight(agy-dlg-quote) {
+          color: ${dlg.quote};
+        }
+        ::highlight(agy-dlg-alt) {
+          color: ${dlg.alt};
+          text-shadow: ${dlgWeightShadow};
+        }
+        ::highlight(agy-dlg-alt-quote) {
+          color: ${dlg.altQuote};
+        }
+      `
+      : '';
+
+    // 自定义顶栏横幅图（B站装扮顶栏效果）
+    const customHeaderCSS = (IS_TOP && hasHeaderImg)
+      ? `
+        .app-container header,
+        .app-container [role="banner"] {
+          background-image:
+            linear-gradient(to bottom, rgba(${t.canvasRgb}, 0.28), rgba(${t.canvasRgb}, 0.72)),
+            url("${customHeader}") !important;
+          background-size: cover !important;
+          background-position: center !important;
+          background-repeat: no-repeat !important;
+        }
+      `
+      : '';
+
+    // 有自定义背景壁纸或纸书底图时：让 iframe 里的纯色外层变透明，透出底层固定书页/壁纸
+    const customBgTransparencyCSS = (!IS_TOP && hasEffectiveBg)
+      ? `
+        html, body, #root, #app, [class*="bg-shell"], [class*="bg-background"] {
+          background-color: transparent !important;
+          background-image: none !important;
+        }
+        body > *:not(#${BG_LAYER_ID}) {
+          position: relative;
+          z-index: 1;
+        }
+        /* 确保对话流清晰可读，顶部/底部栏略带磨砂 */
+        header, [role="banner"] {
+          background-color: rgba(${t.canvasRgb}, ${isPaperbook && !hasBgImg ? '0.88' : '0.80'}) !important;
+          backdrop-filter: blur(10px) !important;
+          -webkit-backdrop-filter: blur(10px) !important;
+        }
+      `
+      : '';
+
+    return `
+      :root,
+      html,
+      body,
+      body.theme-standalone,
+      body.theme-light,
+      body.theme-dark,
+      .theme-standalone,
+      .theme-light,
+      .theme-dark,
+      .dark,
+      [data-theme="dark"],
+      [data-theme="light"],
+      ga-root {
+        color-scheme: ${isDark ? 'dark only' : 'light only'} !important;
+
+        --cream-canvas: ${t.canvas};
+        --cream-sidebar: ${t.sidebar};
+        --cream-popover: ${t.popover};
+        --cream-pre-bg: ${t.preBg};
+        --cream-oat: ${t.oat};
+        --cream-input-matte: ${t.inputMatte};
+        --cream-input-matte-focus: ${t.inputMatteFocus};
+        --cream-code-bg: ${t.codeBg};
+        --cream-text: ${t.text};
+        --cream-strong: ${t.strong};
+        --cream-text-sub: ${t.textSub};
+        --cream-text-muted: ${t.textMuted};
+        --cream-accent: ${t.accent};
+        --cream-accent-text: ${t.accentText};
+        --cream-accent-soft: ${t.accentSoft};
+        --cream-hairline: ${t.hairline};
+        --cream-hairline-strong: ${t.hairlineStrong};
+        --cream-dialogue: ${dlg.speech};
+        --cream-dialogue-q: ${dlg.quote};
+        --cream-dialogue-alt: ${dlg.alt};
+        --cream-dialogue-alt-q: ${dlg.altQuote};
+
+        --cream-font-size: ${p.fontSize}px;
+        --cream-font-weight: ${p.fontWeight};
+        --cream-strong-weight: ${Math.min(800, Math.max(600, p.fontWeight + 200))};
+        --cream-line-height: ${p.lineHeight};
+        --cream-para-gap: ${p.paragraphGap}em;
+        --cream-font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
+
+        /* --- Antigravity iframe 原生核心变量 --- */
+        --background: ${(!IS_TOP && hasEffectiveBg) ? 'transparent' : t.canvas} !important;
+        --foreground: ${t.text} !important;
+        --shell: ${(!IS_TOP && hasEffectiveBg) ? 'transparent' : t.canvas} !important;
+        --sidebar: ${t.sidebar} !important;
+        --sidebar-secondary: ${t.sidebarSec} !important;
+        --sidebar-muted: ${t.sidebarMuted} !important;
+        --card: transparent !important;
+        --card-foreground: ${t.text} !important;
+        --card-border: transparent !important;
+        --glass: ${t.canvas} !important;
+        --glass-border: transparent !important;
+        --glass-highlight: transparent !important;
+        --popover: ${t.popover} !important;
+        --popover-foreground: ${t.text} !important;
+        --surface: ${t.canvas} !important;
+        --primary: ${t.accent} !important;
+        --primary-foreground: ${t.accentText} !important;
+        --cta: ${t.accent} !important;
+        --cta-foreground: ${t.accentText} !important;
+        --secondary: ${t.oat} !important;
+        --secondary-foreground: ${t.text} !important;
+        --muted: ${t.oat} !important;
+        --muted-foreground: ${t.textSub} !important;
+        --placeholder: ${t.textMuted} !important;
+        --accent: ${t.accentSoft} !important;
+        --accent-foreground: ${t.text} !important;
+        --border: ${t.hairline} !important;
+        --input: transparent !important;
+        --ring: ${t.accent} !important;
+        --focus-ring-color: ${t.accentSoft} !important;
+        --focus-ring-offset-color: transparent !important;
+        --tw-ring-offset-color: ${t.canvas} !important;
+        --scrim: ${t.scrim} !important;
+        --rt-color-white: ${t.canvas} !important;
+        --rt-color-dark: ${t.text} !important;
+
+        /* --- 外壳 Angular Material 3 (--mat-sys-*) 与 --ga-* 变量 --- */
+        --mat-sys-surface: ${t.canvas} !important;
+        --mat-sys-surface-dim: ${t.sidebar} !important;
+        --mat-sys-surface-bright: ${t.popover} !important;
+        --mat-sys-surface-container-lowest: ${t.popover} !important;
+        --mat-sys-surface-container-low: ${t.canvas} !important;
+        --mat-sys-surface-container: ${t.sidebar} !important;
+        --mat-sys-surface-container-high: ${t.oat} !important;
+        --mat-sys-surface-container-highest: ${t.oatDeep} !important;
+        --mat-sys-background: ${t.canvas} !important;
+        --mat-sys-on-background: ${t.text} !important;
+        --mat-sys-on-surface: ${t.text} !important;
+        --mat-sys-on-surface-variant: ${t.textSub} !important;
+        --mat-sys-outline: ${t.hairlineStrong} !important;
+        --mat-sys-outline-variant: ${t.hairline} !important;
+        --mat-sys-primary: ${t.accent} !important;
+        --mat-sys-on-primary: ${t.accentText} !important;
+        --mat-sys-primary-container: ${t.accentSoft} !important;
+        --mat-sys-on-primary-container: ${t.text} !important;
+        --mat-sys-secondary: ${t.textSub} !important;
+        --mat-sys-secondary-container: ${t.oat} !important;
+        --mat-sys-on-secondary-container: ${t.text} !important;
+        --mat-sys-inverse-surface: ${t.text} !important;
+        --mat-sys-inverse-on-surface: ${t.canvas} !important;
+
+        --ga-font-family: var(--cream-font-family) !important;
+        --ga-font-family-brand: var(--cream-font-family) !important;
+        --ga-font-size-base: ${p.fontSize}px !important;
+        --ga-font-size-sm: ${Math.max(10.5, p.fontSize - 1)}px !important;
+        --ga-font-size-xs: ${Math.max(10, p.fontSize - 2)}px !important;
+      }
+
+      html, body, ga-root, .app-container, .iframe-panel, .skip-to-content-link, iframe {
+        background-color: var(--cream-canvas) !important;
+        color: var(--cream-text) !important;
+        font-family: var(--cream-font-family) !important;
+        font-size: var(--cream-font-size) !important;
+        font-weight: var(--cream-font-weight) !important;
+        line-height: var(--cream-line-height) !important;
+        letter-spacing: 0.02em !important;
+        -webkit-font-smoothing: antialiased !important;
+        transition: background-color 0.22s ease, color 0.22s ease;
+      }
+
+      .app-container header,
+      .app-container [role="banner"] {
+        background-color: var(--cream-canvas) !important;
+        color: var(--cream-text) !important;
+      }
+
+      /* 消除右上角 Google 头像栏异色方块 */
+      .boqOnegoogleliteOgbOneGoogleBar,
+      .boqOnegoogleliteOgbOneGoogleBar > *,
+      .boqOnegoogleliteOgbOneGoogleBar header,
+      .boqOnegoogleliteOgbOneGoogleBar div:not([role="dialog"]),
+      .boqOnegoogleliteOgbOneGoogleBar a,
+      [class^="gb_"]:not([role="dialog"]),
+      [class*=" gb_"]:not([role="dialog"]) {
+        background: transparent !important;
+        background-color: transparent !important;
+        box-shadow: none !important;
+      }
+
+      ${p.paperGrain && !hasEffectiveBg ? `
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        opacity: ${t.grainOpacity};
+        z-index: 99990;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      }
+      ` : ''}
+
+      /* 极弱卡片感 */
+      [class*="shadow"] {
+        box-shadow: none !important;
+      }
+
+      [class*="bg-shell"], [class*="bg-background"] {
+        background-color: var(--cream-canvas) !important;
+      }
+
+      [class*="bg-sidebar"],
+      aside,
+      [role="complementary"],
+      [data-slot="sidebar"],
+      [data-slot="sheet-content"],
+      .mat-drawer,
+      .mat-sidenav {
+        background-color: var(--cream-sidebar) !important;
+        color: var(--cream-text) !important;
+      }
+
+      .cdk-overlay-backdrop,
+      [data-slot="sheet-overlay"] {
+        background-color: var(--scrim) !important;
+      }
+
+      [class*="bg-card"] {
+        background-color: transparent !important;
+        border-color: transparent !important;
+      }
+
+      [class*="border-card-border"], [class*="border-glass-border"] {
+        border-color: transparent !important;
+      }
+
+      [class*="bg-black"], [class*="bg-zinc-9"], [class*="bg-neutral-9"],
+      [class*="bg-gray-9"], [class*="bg-slate-9"]${isDark ? ', [class*="bg-white"]' : ''} {
+        background-color: ${(!IS_TOP && hasEffectiveBg) ? 'transparent' : 'var(--cream-canvas)'} !important;
+        color: var(--cream-text) !important;
+      }
+
+      ${isDark ? `
+      [class*="text-black"], [class*="text-gray-9"], [class*="text-zinc-9"],
+      [class*="text-neutral-9"], [class*="text-slate-9"],
+      [class*="text-gray-8"], [class*="text-zinc-8"], [class*="text-neutral-8"] {
+        color: var(--cream-text) !important;
+      }
+      ` : ''}
+
+      /* 精致小号排版与 Markdown（字重 / 行距 / 段距全皮肤统一受控） */
+      p, li, blockquote, td, th, dd, dt, .prose, [class*="markdown" i] {
+        font-size: var(--cream-font-size) !important;
+        font-weight: var(--cream-font-weight) !important;
+        line-height: var(--cream-line-height) !important;
+        color: var(--cream-text) !important;
+      }
+
+      [data-markdown-root] p,
+      .prose p,
+      [class*="markdown" i] p {
+        margin-top: 0 !important;
+        margin-bottom: var(--cream-para-gap) !important;
+      }
+
+      [data-markdown-root] p:last-child,
+      .prose p:last-child,
+      [class*="markdown" i] p:last-child,
+      [contenteditable="true"] p,
+      li > p:last-child,
+      blockquote > p:last-child {
+        margin-bottom: 0 !important;
+      }
+
+      strong, b {
+        color: var(--cream-strong) !important;
+        font-weight: var(--cream-strong-weight) !important;
+      }
+
+      h1 { font-size: calc(var(--cream-font-size) + 3px) !important; font-weight: var(--cream-strong-weight) !important; color: var(--cream-strong) !important; }
+      h2 { font-size: calc(var(--cream-font-size) + 2px) !important; font-weight: var(--cream-strong-weight) !important; color: var(--cream-strong) !important; }
+      h3, h4 { font-size: calc(var(--cream-font-size) + 0.5px) !important; font-weight: var(--cream-strong-weight) !important; color: var(--cream-strong) !important; }
+
+      blockquote {
+        border-left: 2px solid var(--cream-accent) !important;
+        background: transparent !important;
+        padding: 3px 0 3px 10px !important;
+        color: var(--cream-text-sub) !important;
+      }
+
+      code {
+        background: var(--cream-code-bg) !important;
+        color: var(--cream-text) !important;
+        font-size: calc(var(--cream-font-size) - 1.5px) !important;
+        padding: 1px 5px !important;
+        border-radius: 5px !important;
+      }
+
+      pre {
+        background: ${hasBgImg ? `rgba(${t.canvasRgb}, 0.82)` : 'var(--cream-pre-bg)'} !important;
+        border: 1px solid var(--cream-hairline) !important;
+        border-radius: 10px !important;
+        padding: 9px 11px !important;
+        box-shadow: none !important;
+      }
+      pre code {
+        background: transparent !important;
+        padding: 0 !important;
+      }
+
+      a, .context-scope-mention, [class*="mention" i] {
+        color: var(--cream-accent) !important;
+      }
+
+      /* 思考过程 / 工具调用压成轻折叠细注脚 */
+      details,
+      [class*="thought" i], [class*="thinking" i],
+      [class*="tool-call" i], [class*="toolCall"] {
+        background: transparent !important;
+        border: none !important;
+        border-left: 1.5px solid var(--cream-hairline-strong) !important;
+        border-radius: 0 !important;
+        padding: 2px 0 2px 10px !important;
+        margin: 5px 0 !important;
+        box-shadow: none !important;
+        font-size: calc(var(--cream-font-size) - 1px) !important;
+        color: var(--cream-text-sub) !important;
+      }
+
+      /* 用量、额度、上下文与缓存保留 */
+      [class*="usage" i], [class*="quota" i], [class*="token" i],
+      [class*="cache" i], [class*="context" i], [role="progressbar"] {
+        visibility: visible !important;
+        opacity: 1 !important;
+      }
+
+      progress, [role="progressbar"] > div {
+        accent-color: var(--cream-accent) !important;
+      }
+
+      /* 底部输入框 */
+      ${composerRule}
+
+      [contenteditable="true"],
+      div:has(> [contenteditable="true"]),
+      textarea {
+        background: transparent !important;
+        background-color: transparent !important;
+        border: none !important;
+        outline: none !important;
+        box-shadow: none !important;
+        color: var(--cream-text) !important;
+        font-family: var(--cream-font-family) !important;
+        font-size: var(--cream-font-size) !important;
+        font-weight: var(--cream-font-weight) !important;
+        line-height: 1.55 !important;
+        caret-color: var(--cream-accent) !important;
+      }
+
+      button[data-testid="send-button"],
+      .agy-send-button,
+      button[type="submit"],
+      button[aria-label*="Send" i],
+      button[aria-label*="发送"] {
+        background-color: var(--cream-accent) !important;
+        color: var(--cream-accent-text) !important;
+        border: none !important;
+        border-radius: 999px !important;
+        box-shadow: none !important;
+      }
+
+      button[data-testid="send-button"] svg,
+      .agy-send-button svg {
+        color: var(--cream-accent-text) !important;
+        stroke: currentColor !important;
+        opacity: 1 !important;
+      }
+
+      button[data-testid="send-button"]:disabled,
+      .agy-send-button:disabled {
+        background-color: var(--cream-accent-soft) !important;
+        color: var(--cream-accent) !important;
+        opacity: 1 !important;
+      }
+
+      button[data-testid="send-button"]:disabled svg,
+      .agy-send-button:disabled svg {
+        color: var(--cream-accent) !important;
+        stroke: currentColor !important;
+      }
+
+      [role="menu"], [role="listbox"], [role="dialog"], .mat-mdc-menu-panel {
+        background-color: var(--cream-popover) !important;
+        color: var(--cream-text) !important;
+        border: 1px solid var(--cream-hairline-strong) !important;
+        box-shadow: ${t.panelShadow} !important;
+      }
+
+      /* 少女乌托邦条纹/蕾丝、跑团氛围装饰、首行缩进、台词高亮 & 自定义贴图薄纱层 */
+      ${utopiaDecorCSS}
+      ${laceBorderCSS}
+      ${trpgDecorCSS}
+      ${paragraphIndentCSS}
+      ${dialogueHighlightCSS}
+      ${customHeaderCSS}
+      ${customBgTransparencyCSS}
+
+      #${BG_LAYER_ID} {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 0 !important;
+        pointer-events: none !important;
+        background-color: ${t.canvas} !important;
+        ${hasBgImg
+          ? `background-image: linear-gradient(rgba(${t.canvasRgb}, ${veilAlpha}), rgba(${t.canvasRgb}, ${veilAlpha})), url("${effectiveBgUrl}") !important;
+             background-size: cover !important;
+             background-position: center !important;
+             background-repeat: no-repeat !important;`
+          : `background-image: url("${effectiveBgUrl}") !important;
+             background-size: 100% auto !important;
+             background-position: center top !important;
+             background-repeat: repeat-y !important;`}
+      }
+
+      ::-webkit-scrollbar { width: 3px; height: 3px; }
+      ::-webkit-scrollbar-thumb { background: var(--cream-hairline-strong); border-radius: 99px; }
+      ::-webkit-scrollbar-track { background: transparent; }
+
+      #agy-cream-panel,
+      #${QR_DOCK_ID} {
+        scrollbar-width: none !important;
+        -ms-overflow-style: none !important;
+      }
+      #agy-cream-panel::-webkit-scrollbar,
+      #${QR_DOCK_ID}::-webkit-scrollbar {
+        width: 0 !important;
+        height: 0 !important;
+        display: none !important;
+      }
+    `;
+  }
+
+  function renderBgLayer() {
+    if (IS_TOP || !document.body) return;
+    let layer = document.getElementById(BG_LAYER_ID);
+    const needLayer = prefs.enabled && (!!customBg || prefs.theme === 'paperbook');
+    if (!needLayer) {
+      if (layer) layer.remove();
+      return;
+    }
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.id = BG_LAYER_ID;
+      document.body.insertBefore(layer, document.body.firstChild);
+    }
+  }
+
+  function ensureMeta() {
+    if (!document.head) return;
+    const t = THEMES[prefs.theme] || THEMES.sage;
+    const isDark = t.mode === 'dark';
+
+    let csMeta = document.querySelector('meta[name="color-scheme"]');
+    if (!csMeta) {
+      csMeta = document.createElement('meta');
+      csMeta.name = 'color-scheme';
+      document.head.appendChild(csMeta);
+    }
+    csMeta.setAttribute('content', prefs.enabled ? (isDark ? 'only dark' : 'only light') : 'normal');
+
+    if (IS_TOP) {
+      let themeMeta = document.querySelector('meta[name="theme-color"]');
+      if (!themeMeta) {
+        themeMeta = document.createElement('meta');
+        themeMeta.name = 'theme-color';
+        document.head.appendChild(themeMeta);
+      }
+      themeMeta.setAttribute('content', prefs.enabled ? t.canvas : '#131314');
+    }
+  }
+
+  // =========================================================
+  // 精装书感台词高亮引擎（CSS Custom Highlight API，零 DOM 改写）
+  // 兼容 React 流式输出与 Google Trusted Types CSP，严格跳过代码块与思考栏
+  // =========================================================
+  const DLG_HIGHLIGHT_NAMES = ['agy-dlg-speech', 'agy-dlg-quote', 'agy-dlg-alt', 'agy-dlg-alt-quote'];
+  const DLG_REGEX = /(“[^“”\n]{1,900}”|「[^「」\n]{1,900}」|『[^『』\n]{1,900}』)/g;
+  const DLG_BLOCK_SEL = 'p, li, blockquote, dd, dt, [data-testid="user-message-content"], .whitespace-pre-wrap';
+  const DLG_EXCLUDED_SEL = 'code, pre, kbd, samp, textarea, input, button, select, option, script, style, svg, header, nav, summary, details, [contenteditable="true"], [role="menu"], [role="listbox"], [role="dialog"], [role="button"], [class*="thought" i], [class*="thinking" i], [class*="tool-call" i], [class*="toolCall"], #agy-cream-switcher-host';
+  const DLG_SKIP_TAGS = new Set(['CODE', 'PRE', 'KBD', 'SAMP', 'TEXTAREA', 'INPUT', 'BUTTON', 'SELECT', 'OPTION', 'SCRIPT', 'STYLE', 'SVG', 'HEADER', 'NAV', 'SUMMARY', 'DETAILS', 'NOSCRIPT']);
+  const DLG_NESTED_BLOCKS = new Set(['P', 'LI', 'BLOCKQUOTE', 'DD', 'DT', 'PRE', 'TABLE', 'UL', 'OL']);
+  const SUPPORTS_CSS_HIGHLIGHT = typeof window !== 'undefined' && typeof window.Highlight === 'function' && !!(window.CSS && window.CSS.highlights);
+  let dlgTimer = null;
+  let dlgObserverStarted = false;
+
+  function clearDialogueHighlights() {
+    if (!SUPPORTS_CSS_HIGHLIGHT) return;
+    for (const name of DLG_HIGHLIGHT_NAMES) {
+      try { CSS.highlights.delete(name); } catch { /* ignore */ }
+    }
+  }
+
+  function makeTextRange(segments, startPos, endPos) {
+    if (endPos <= startPos || !segments.length) return null;
+    let startNode = null;
+    let startOff = 0;
+    let endNode = null;
+    let endOff = 0;
+    for (let i = 0; i < segments.length; i++) {
+      const s = segments[i];
+      if (!startNode && startPos >= s.start && startPos < s.end) {
+        startNode = s.node;
+        startOff = startPos - s.start;
+      }
+      if (endPos > s.start && endPos <= s.end) {
+        endNode = s.node;
+        endOff = endPos - s.start;
+        break;
+      }
+    }
+    if (!startNode || !endNode) return null;
+    try {
+      const r = document.createRange();
+      r.setStart(startNode, startOff);
+      r.setEnd(endNode, endOff);
+      return r;
+    } catch {
+      return null;
+    }
+  }
+
+  function collectBlockSegments(rootEl) {
+    const segments = [];
+    let fullText = '';
+
+    function walk(node) {
+      const children = node.childNodes;
+      for (let i = 0; i < children.length; i++) {
+        const ch = children[i];
+        if (ch.nodeType === 3) {
+          const val = ch.nodeValue;
+          if (val) {
+            const start = fullText.length;
+            fullText += val;
+            segments.push({ node: ch, start, end: fullText.length });
+          }
+        } else if (ch.nodeType === 1) {
+          const tag = ch.tagName;
+          if (tag === 'BR' || DLG_SKIP_TAGS.has(tag) || DLG_NESTED_BLOCKS.has(tag)) {
+            fullText += '\n';
+            continue;
+          }
+          if (ch.isContentEditable || (ch.getAttribute && ch.getAttribute('role') === 'button')) {
+            fullText += '\n';
+            continue;
+          }
+          walk(ch);
+        }
+      }
+    }
+
+    walk(rootEl);
+    return { fullText, segments };
+  }
+
+  function refreshDialogueHighlights() {
+    if (IS_TOP || !SUPPORTS_CSS_HIGHLIGHT || !document.body) return;
+    if (!prefs.enabled || prefs.dialogueHighlight === 'off') {
+      clearDialogueHighlights();
+      return;
+    }
+
+    const speechRanges = [];
+    const quoteRanges = [];
+    const altRanges = [];
+    const altQuoteRanges = [];
+
+    const blocks = document.querySelectorAll(DLG_BLOCK_SEL);
+    for (let i = 0; i < blocks.length; i++) {
+      const el = blocks[i];
+      if (el.closest(DLG_EXCLUDED_SEL)) continue;
+      const raw = el.textContent;
+      if (!raw || (raw.indexOf('“') === -1 && raw.indexOf('「') === -1 && raw.indexOf('『') === -1)) continue;
+
+      const { fullText, segments } = collectBlockSegments(el);
+      if (!segments.length) continue;
+
+      DLG_REGEX.lastIndex = 0;
+      let m;
+      while ((m = DLG_REGEX.exec(fullText)) !== null) {
+        const mStart = m.index;
+        const mEnd = mStart + m[0].length;
+        const isAlt = m[0].charCodeAt(0) === 0x300E; // '『'
+        const targetBody = isAlt ? altRanges : speechRanges;
+        const targetQuote = isAlt ? altQuoteRanges : quoteRanges;
+
+        const rOpen = makeTextRange(segments, mStart, mStart + 1);
+        const rClose = makeTextRange(segments, mEnd - 1, mEnd);
+        if (rOpen) targetQuote.push(rOpen);
+        if (rClose) targetQuote.push(rClose);
+        if (mEnd - mStart > 2) {
+          const rBody = makeTextRange(segments, mStart + 1, mEnd - 1);
+          if (rBody) targetBody.push(rBody);
+        }
+      }
+    }
+
+    const sets = [
+      ['agy-dlg-speech', speechRanges],
+      ['agy-dlg-quote', quoteRanges],
+      ['agy-dlg-alt', altRanges],
+      ['agy-dlg-alt-quote', altQuoteRanges]
+    ];
+    for (const [name, ranges] of sets) {
+      try {
+        if (ranges.length) CSS.highlights.set(name, new Highlight(...ranges));
+        else CSS.highlights.delete(name);
+      } catch { /* ignore */ }
+    }
+  }
+
+  function scheduleDialogueRefresh(delayMs) {
+    if (IS_TOP || !SUPPORTS_CSS_HIGHLIGHT) return;
+    if (dlgTimer) clearTimeout(dlgTimer);
+    dlgTimer = setTimeout(() => {
+      dlgTimer = null;
+      refreshDialogueHighlights();
+    }, typeof delayMs === 'number' ? delayMs : 160);
+  }
+
+  function isOwnUiNode(node) {
+    if (!node) return false;
+    const el = node.nodeType === 1 ? node : node.parentElement;
+    if (!el) return false;
+    if (el.id === QR_DOCK_ID || el.id === UI_HOST_ID || el.id === BG_LAYER_ID) return true;
+    return !!(el.closest && el.closest(`#${QR_DOCK_ID}, #${UI_HOST_ID}, #${BG_LAYER_ID}`));
+  }
+
+  function startDialogueObserver() {
+    if (IS_TOP || dlgObserverStarted || !SUPPORTS_CSS_HIGHLIGHT || !document.body) return;
+    dlgObserverStarted = true;
+    const obs = new MutationObserver((mutations) => {
+      if (!prefs.enabled || prefs.dialogueHighlight === 'off') return;
+      if (document.hidden) return;
+      let relevant = false;
+      for (let i = 0; i < mutations.length; i++) {
+        if (!isOwnUiNode(mutations[i].target)) {
+          relevant = true;
+          break;
+        }
+      }
+      if (relevant) scheduleDialogueRefresh(180);
+    });
+    obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+    scheduleDialogueRefresh(60);
+  }
+
+  // =========================================================
+  // 跨帧主题桥接与变色诊断日志（支持 Shadow DOM 扫帧 + 多帧联调汇报）
+  // =========================================================
+  const themeSubscribers = new Set();
+  const bridgeLog = {
+    startedAt: new Date().toISOString(),
+    requestsReceived: 0,
+    requestEvents: [],
+    pongsReceived: [],
+    broadcastHistory: [],
+    otherMsgSummary: {},
+    diagErrors: []
+  };
+  let pendingDiagReq = null;
+
+  function safeUrlBrief(raw) {
+    if (!raw) return '';
+    try {
+      const u = new URL(String(raw), location.href);
+      return `${u.origin}${u.pathname}`.slice(0, 120);
+    } catch {
+      return String(raw).slice(0, 120);
+    }
+  }
+
+  function collectAllIframes(rootDoc) {
+    const found = [];
+    const visited = new Set();
+    const walk = (node, inShadow) => {
+      if (!node || visited.has(node)) return;
+      visited.add(node);
+      let list = [];
+      try {
+        list = node.querySelectorAll ? node.querySelectorAll('*') : [];
+      } catch {
+        return;
+      }
+      for (let i = 0; i < list.length; i++) {
+        const el = list[i];
+        if (el.tagName === 'IFRAME') {
+          found.push({ el, inShadow });
+        }
+        if (el.shadowRoot) {
+          walk(el.shadowRoot, true);
+        }
+      }
+    };
+    walk(rootDoc || document, false);
+    return found;
+  }
+
+  function describeIframes(probePayload) {
+    const items = collectAllIframes(document);
+    return items.map(({ el, inShadow }, idx) => {
+      let rect = null;
+      try {
+        const r = el.getBoundingClientRect();
+        rect = { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) };
+      } catch { /* ignore */ }
+      let cwOk = false;
+      let postRes = 'skipped';
+      try {
+        const cw = el.contentWindow;
+        cwOk = !!(cw && cw !== window && cw !== PAGE_WIN);
+        if (cwOk && probePayload) {
+          cw.postMessage(probePayload, '*');
+          postRes = 'ok';
+        }
+      } catch (err) {
+        postRes = `err:${String(err && err.message ? err.message : err)}`;
+      }
+      return {
+        idx,
+        inShadow,
+        id: el.id || undefined,
+        name: el.getAttribute('name') || undefined,
+        title: (el.getAttribute('title') || '').slice(0, 60) || undefined,
+        cls: (typeof el.className === 'string' ? el.className : '').trim().slice(0, 90) || undefined,
+        src: safeUrlBrief(el.getAttribute('src')),
+        hasSrcdoc: el.hasAttribute('srcdoc') || undefined,
+        sandbox: el.getAttribute('sandbox') || undefined,
+        allow: (el.getAttribute('allow') || '').slice(0, 80) || undefined,
+        rect,
+        cwOk,
+        postRes
+      };
+    });
+  }
+
+  function buildThemeSyncPayload() {
+    const t = THEMES[prefs.theme] || THEMES.sage;
+    return {
+      type: 'agy-cream-theme-sync',
+      syncTs: lastAppliedSyncTs || Date.now(),
+      enabled: !!prefs.enabled,
+      themeId: t.id,
+      mode: t.mode,
+      prefs: { ...prefs },
+      bgSig: getImgSig(customBg),
+      headerSig: getImgSig(customHeader),
+      paperbookBgSig: getImgSig(paperbookBg),
+      palette: {
+        bgPage: t.canvas,
+        bgSubtle: t.oat,
+        bgHover: t.oatDeep,
+        fgPrimary: t.text,
+        fgSecondary: t.textSub,
+        fgMuted: t.textMuted,
+        borderMain: t.hairlineStrong,
+        borderSubtle: t.hairline,
+        accent: t.accent,
+        accentFg: t.accentText,
+        accentBg: t.accentSoft,
+        trpgDecor: t.trpgDecor || ''
+      }
+    };
+  }
+
+  function broadcastThemeToSubframes(extraPingReqId) {
+    const payload = buildThemeSyncPayload();
+    let posted = 0;
+    const errors = [];
+    for (const win of Array.from(themeSubscribers)) {
+      try {
+        if (!win || win.closed) {
+          themeSubscribers.delete(win);
+          continue;
+        }
+        win.postMessage(payload, '*');
+        if (extraPingReqId) win.postMessage({ type: 'agy-cream-theme-ping', reqId: extraPingReqId }, '*');
+        posted++;
+      } catch (err) {
+        errors.push(`sub:${String(err && err.message ? err.message : err)}`);
+        themeSubscribers.delete(win);
+      }
+    }
+    let iframesFound = 0;
+    try {
+      const frames = collectAllIframes(document);
+      iframesFound = frames.length;
+      for (let i = 0; i < frames.length; i++) {
+        const cw = frames[i].el.contentWindow;
+        if (cw && cw !== window && cw !== PAGE_WIN) {
+          try {
+            cw.postMessage(payload, '*');
+            if (extraPingReqId) cw.postMessage({ type: 'agy-cream-theme-ping', reqId: extraPingReqId }, '*');
+            posted++;
+          } catch (err) {
+            errors.push(`if#${i}:${String(err && err.message ? err.message : err)}`);
+          }
+        }
+      }
+    } catch (err) {
+      errors.push(`scan:${String(err && err.message ? err.message : err)}`);
+    }
+    bridgeLog.broadcastHistory.push({
+      ts: new Date().toISOString().slice(11, 23),
+      theme: payload.themeId,
+      enabled: payload.enabled,
+      subs: themeSubscribers.size,
+      iframesFound,
+      posted,
+      errors: errors.length ? errors.slice(0, 4) : undefined
+    });
+    if (bridgeLog.broadcastHistory.length > 8) bridgeLog.broadcastHistory.shift();
+  }
+
+  function samplePointStack(xRatio, yRatio) {
+    try {
+      const x = Math.max(1, Math.round((window.innerWidth || 360) * xRatio));
+      const y = Math.max(1, Math.round((window.innerHeight || 640) * yRatio));
+      const els = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [];
+      return els.slice(0, 6).map((el) => {
+        const cs = getComputedStyle(el);
+        return {
+          tag: el.tagName ? el.tagName.toLowerCase() : '',
+          id: el.id || undefined,
+          role: el.getAttribute ? (el.getAttribute('role') || undefined) : undefined,
+          cls: (typeof el.className === 'string' ? el.className : '').trim().slice(0, 80) || undefined,
+          bg: cs.backgroundColor,
+          bgImg: cs.backgroundImage !== 'none' ? cs.backgroundImage.slice(0, 50) : undefined,
+          color: cs.color,
+          z: cs.zIndex !== 'auto' ? cs.zIndex : undefined,
+          op: cs.opacity !== '1' ? cs.opacity : undefined
+        };
+      });
+    } catch (err) {
+      return [{ err: String(err && err.message ? err.message : err) }];
+    }
+  }
+
+  function buildFrameDiagSnapshot(reqId) {
+    const payload = buildThemeSyncPayload();
+    const iframes = describeIframes(payload);
+    if (reqId) {
+      const ping = { type: 'agy-cream-theme-ping', reqId };
+      for (const { el } of collectAllIframes(document)) {
+        try {
+          const cw = el.contentWindow;
+          if (cw && cw !== window && cw !== PAGE_WIN) cw.postMessage(ping, '*');
+        } catch { /* ignore */ }
+      }
+      for (const win of Array.from(themeSubscribers)) {
+        try { if (win && !win.closed) win.postMessage(ping, '*'); } catch { /* ignore */ }
+      }
+    }
+    const styleEl = document.getElementById(STYLE_ID);
+    const head = document.head;
+    return {
+      frameId: FRAME_ID,
+      isTop: IS_TOP,
+      version: SCRIPT_VERSION,
+      origin: location.origin,
+      path: location.pathname.slice(0, 80),
+      hasUnsafeWin: HAS_UNSAFE_WIN,
+      stylePresent: !!styleEl,
+      styleIsLastInHead: !!(styleEl && head && head.lastElementChild === styleEl),
+      styleLen: styleEl ? (styleEl.textContent || '').length : 0,
+      fabPresent: IS_TOP ? !!document.getElementById(UI_HOST_ID) : undefined,
+      htmlClass: document.documentElement ? String(document.documentElement.className || '').slice(0, 90) : null,
+      bodyClass: document.body ? String(document.body.className || '').slice(0, 90) : null,
+      docThemeAttr: document.documentElement ? document.documentElement.getAttribute('data-theme') : null,
+      docDarkClass: document.documentElement ? document.documentElement.classList.contains('dark') : false,
+      colorSchemeMeta: document.querySelector('meta[name="color-scheme"]')?.getAttribute('content') || null,
+      bodyBg: document.body ? getComputedStyle(document.body).backgroundColor : null,
+      leftPointStack: samplePointStack(0.25, 0.5),
+      centerPointStack: samplePointStack(0.5, 0.5),
+      prefsTheme: prefs.theme,
+      prefsEnabled: prefs.enabled,
+      subscribersCount: themeSubscribers.size,
+      iframeCount: iframes.length,
+      iframes,
+      requestsReceived: bridgeLog.requestsReceived,
+      requestEvents: bridgeLog.requestEvents.slice(-8),
+      pongsReceived: bridgeLog.pongsReceived.slice(-6),
+      broadcastHistory: bridgeLog.broadcastHistory.slice(-4),
+      otherMsgOrigins: Object.entries(bridgeLog.otherMsgSummary).slice(0, 12).map(([k, count]) => ({ sig: k, count })),
+      diagErrors: bridgeLog.diagErrors.slice(-6)
+    };
+  }
+
+  function reportSubframeDiag(reqId, replyWin) {
+    try {
+      const snap = buildFrameDiagSnapshot(reqId);
+      // 通道 1：GM 存储回报
+      try {
+        const raw = gmGet(DIAG_BUS_KEY, '{}');
+        const bus = typeof raw === 'string' ? JSON.parse(raw || '{}') : (raw || {});
+        if (bus.reqId !== reqId) {
+          gmSet(DIAG_BUS_KEY, JSON.stringify({ reqId, frames: { [FRAME_ID]: snap } }));
+        } else {
+          bus.frames = bus.frames || {};
+          bus.frames[FRAME_ID] = snap;
+          gmSet(DIAG_BUS_KEY, JSON.stringify(bus));
+        }
+      } catch (err) {
+        bridgeLog.diagErrors.push(`gmBus:${String(err && err.message ? err.message : err)}`);
+      }
+      // 通道 2：postMessage 回报给顶层
+      const msg = { type: 'agy-cream-diag-rep', reqId, report: snap };
+      try {
+        if (replyWin && replyWin !== window) replyWin.postMessage(msg, '*');
+      } catch { /* ignore */ }
+      try {
+        if (window.top && window.top !== window) window.top.postMessage(msg, '*');
+      } catch { /* ignore */ }
+    } catch (err) {
+      bridgeLog.diagErrors.push(`subSnap:${String(err && err.message ? err.message : err)}`);
+    }
+  }
+
+  const seenMsgTokens = new WeakSet();
+  function handleIncomingMessage(e, via) {
+    if (!e) return;
+    if (seenMsgTokens.has(e)) return;
+    seenMsgTokens.add(e);
+
+    const data = e.data;
+    const msgOrigin = e.origin || '(empty)';
+
+    if (!data || typeof data !== 'object') {
+      const sig = `${msgOrigin}|${typeof data}`;
+      bridgeLog.otherMsgSummary[sig] = (bridgeLog.otherMsgSummary[sig] || 0) + 1;
+      return;
+    }
+
+    if (data.type === 'agy-cream-theme-request') {
+      bridgeLog.requestsReceived += 1;
+      const src = e.source;
+      const ev = {
+        ts: new Date().toISOString().slice(11, 23),
+        via,
+        origin: msgOrigin,
+        app: data.app || undefined,
+        ancestorCount: data.ancestorCount,
+        hasSource: !!src,
+        srcEqWin: src === window || src === PAGE_WIN,
+        replyOk: false,
+        replyErr: undefined
+      };
+      if (src && src !== window && src !== PAGE_WIN) {
+        themeSubscribers.add(src);
+        try {
+          src.postMessage(buildThemeSyncPayload(), '*');
+          ev.replyOk = true;
+        } catch (err) {
+          ev.replyErr = String(err && err.message ? err.message : err);
+        }
+      } else {
+        ev.replyErr = !src ? 'no-source' : 'source-is-self';
+      }
+      bridgeLog.requestEvents.push(ev);
+      if (bridgeLog.requestEvents.length > 12) bridgeLog.requestEvents.shift();
+      return;
+    }
+
+    if (data.type === 'agy-cream-theme-pong') {
+      const rec = {
+        ts: new Date().toISOString().slice(11, 23),
+        via,
+        origin: msgOrigin,
+        ...data
+      };
+      bridgeLog.pongsReceived.push(rec);
+      if (bridgeLog.pongsReceived.length > 10) bridgeLog.pongsReceived.shift();
+      if (pendingDiagReq && (!data.reqId || data.reqId === pendingDiagReq.reqId)) {
+        pendingDiagReq.pongs.push(rec);
+      }
+      if (!IS_TOP && window.top && window.top !== window) {
+        try { window.top.postMessage({ type: 'agy-cream-diag-pong-fwd', from: FRAME_ID, pong: rec }, '*'); } catch { /* ignore */ }
+      }
+      return;
+    }
+
+    if (IS_TOP && data.type === 'agy-qr-dock-status') {
+      const nextActive = Boolean(data.active) && prefs.dockMode === 'composer';
+      if (topDockActive !== nextActive) {
+        topDockActive = nextActive;
+        renderSwitcherUI();
+      }
+      return;
+    }
+
+    if (IS_TOP && data.type === 'agy-qr-dock-action' && data.id === 'cream') {
+      panelOpen = data.action === 'open' ? true : (data.action === 'close' ? false : !panelOpen);
+      renderSwitcherUI();
+      return;
+    }
+
+    if (IS_TOP && data.type === 'agy-qr-dock-register') {
+      // 顶层脚本发给 window 的注册消息，接力转发给工作台子帧的 QR 栏
+      for (const { el } of collectAllIframes(document)) {
+        try {
+          const cw = el.contentWindow;
+          if (cw && cw !== window && cw !== PAGE_WIN) cw.postMessage(data, '*');
+        } catch { /* ignore */ }
+      }
+      return;
+    }
+
+    if (!IS_TOP && !IS_MCP_APP_FRAME && data.type === 'agy-qr-dock-register' && data.id) {
+      const idKey = String(data.id);
+      const isNew = !qrDockExternalItems.has(idKey);
+      const shimmerMode = data.shimmer === 'reached' ? 'reached' : (data.shimmer === 'near' || data.shimmer === true ? 'near' : '');
+      qrDockExternalItems.set(idKey, {
+        id: idKey,
+        label: String(data.label || data.id),
+        title: data.title ? String(data.title) : undefined,
+        order: typeof data.order === 'number' ? data.order : 50,
+        online: Boolean(data.online),
+        badge: Number(data.badge) || 0,
+        icon: data.icon || '',
+        shimmer: shimmerMode
+      });
+      renderQrDock();
+      if (isNew && prefs.dockMode === 'composer' && prefs.showFab && findComposerAnchor()) {
+        postDockStatusToTop(true);
+      }
+      return;
+    }
+
+    if (!IS_TOP && !IS_MCP_APP_FRAME && data.type === 'agy-qr-dock-query') {
+      postDockStatusToTop(prefs.dockMode === 'composer' && prefs.showFab && !!findComposerAnchor(), true);
+      return;
+    }
+
+    if (data.type === 'agy-cream-theme-sync' && !IS_TOP) {
+      // 忽略自己发给自己的消息，避免循环触发
+      if (e.source === window || e.source === PAGE_WIN) return;
+
+      const incomingTs = typeof data.syncTs === 'number' && Number.isFinite(data.syncTs) ? data.syncTs : 0;
+      if (incomingTs && lastAppliedSyncTs && incomingTs < lastAppliedSyncTs) return;
+      if (incomingTs > lastAppliedSyncTs) lastAppliedSyncTs = incomingTs;
+
+      const nextPrefs = data.prefs && typeof data.prefs === 'object'
+        ? normalizePrefs(data.prefs)
+        : normalizePrefs({
+            ...prefs,
+            enabled: typeof data.enabled === 'boolean' ? data.enabled : prefs.enabled,
+            theme: typeof data.themeId === 'string' && THEMES[data.themeId] ? data.themeId : prefs.theme
+          });
+
+      let stateChanged = !prefsEqual(prefs, nextPrefs);
+      if (stateChanged) prefs = nextPrefs;
+
+      // 背景贴图签名变化时按需从 GM 存储秒级拉齐，避免大 Base64 走 postMessage 卡顿
+      if (typeof data.bgSig === 'string' && data.bgSig !== getImgSig(customBg)) {
+        customBg = gmGet(BG_IMAGE_KEY, '') || '';
+        stateChanged = true;
+      }
+      if (typeof data.paperbookBgSig === 'string' && data.paperbookBgSig !== getImgSig(paperbookBg)) {
+        paperbookBg = gmGet(PAPERBOOK_BG_KEY, '') || '';
+        if (prefs.theme === 'paperbook') stateChanged = true;
+      }
+
+      if (IS_MCP_APP_FRAME) {
+        // 原生消息已直达 MCP App 内部，只需同步本地锁色与最新缓存，不再二次 postMessage 重绘
+        const t = THEMES[prefs.theme] || THEMES.sage;
+        ensureMeta();
+        if (document.documentElement) {
+          document.documentElement.style.setProperty('color-scheme', prefs.enabled ? (t.mode === 'dark' ? 'only dark' : 'only light') : 'normal', 'important');
+          document.documentElement.style.setProperty('forced-color-adjust', 'none', 'important');
+        }
+        try { PAGE_WIN.__AGY_CREAM_LATEST__ = buildThemeSyncPayload(); } catch { /* ignore */ }
+        try { window.__AGY_CREAM_LATEST__ = buildThemeSyncPayload(); } catch { /* ignore */ }
+        return;
+      }
+
+      if (stateChanged) {
+        // 先立即应用新主题，applyTheme 内部会把已更新的新色接力转发给内嵌 MCP App iframe
+        lastForwardedSyncTs = incomingTs || Date.now();
+        applyTheme();
+      } else if (!incomingTs || incomingTs !== lastForwardedSyncTs) {
+        lastForwardedSyncTs = incomingTs || Date.now();
+        broadcastThemeToSubframes();
+      }
+      return;
+    }
+
+    if (data.type === 'agy-cream-diag-req' && !IS_TOP) {
+      reportSubframeDiag(data.reqId, e.source);
+      return;
+    }
+
+    if (IS_TOP && pendingDiagReq) {
+      if (data.type === 'agy-cream-diag-rep' && data.reqId === pendingDiagReq.reqId && data.report) {
+        pendingDiagReq.frames[data.report.frameId || msgOrigin] = data.report;
+        return;
+      }
+      if (data.type === 'agy-cream-diag-pong-fwd' && data.pong) {
+        pendingDiagReq.pongs.push({ forwardedBy: data.from, ...data.pong });
+        return;
+      }
+    }
+
+    const typeTag = data.type || data.method || (data.jsonrpc ? 'jsonrpc' : Object.keys(data).slice(0, 3).join(','));
+    const sig = `${msgOrigin}|${String(typeTag).slice(0, 40)}`;
+    bridgeLog.otherMsgSummary[sig] = (bridgeLog.otherMsgSummary[sig] || 0) + 1;
+  }
+
+  const observedIframes = new WeakSet();
+  let iframeObserverStarted = false;
+
+  function pushThemeToIframe(el) {
+    if (!el || el.tagName !== 'IFRAME') return;
+    const send = () => {
+      try {
+        const cw = el.contentWindow;
+        if (cw && cw !== window && cw !== PAGE_WIN) {
+          cw.postMessage(buildThemeSyncPayload(), '*');
+        }
+      } catch { /* ignore */ }
+    };
+    send();
+    if (!observedIframes.has(el)) {
+      observedIframes.add(el);
+      el.addEventListener('load', () => {
+        send();
+        setTimeout(send, 260);
+        setTimeout(send, 950);
+      });
+      setTimeout(send, 260);
+      setTimeout(send, 950);
+    }
+  }
+
+  function startIframeThemeObserver() {
+    if (iframeObserverStarted || !document.body) return;
+    iframeObserverStarted = true;
+    for (const { el } of collectAllIframes(document)) {
+      pushThemeToIframe(el);
+    }
+    let scanTimer = null;
+    const scheduleScan = () => {
+      if (scanTimer) return;
+      scanTimer = setTimeout(() => {
+        scanTimer = null;
+        for (const { el } of collectAllIframes(document)) {
+          if (!observedIframes.has(el)) pushThemeToIframe(el);
+        }
+      }, 180);
+    };
+    const obs = new MutationObserver((mutations) => {
+      for (let i = 0; i < mutations.length; i++) {
+        const added = mutations[i].addedNodes;
+        if (!added || !added.length) continue;
+        for (let j = 0; j < added.length; j++) {
+          const n = added[j];
+          if (!n || n.nodeType !== 1 || isOwnUiNode(n)) continue;
+          if (n.tagName === 'IFRAME') {
+            pushThemeToIframe(n);
+          } else if (n.querySelector && (n.querySelector('iframe') || n.shadowRoot)) {
+            scheduleScan();
+          }
+        }
+      }
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+
+  window.addEventListener('message', (e) => handleIncomingMessage(e, 'window'));
+  if (HAS_UNSAFE_WIN) {
+    try {
+      PAGE_WIN.addEventListener('message', (e) => handleIncomingMessage(e, 'unsafeWindow'));
+    } catch (err) {
+      bridgeLog.diagErrors.push(`unsafeListen:${String(err && err.message ? err.message : err)}`);
+    }
+  }
+
+  // =========================================================
+  // 酒馆 QR 风输入框统一工具栏（自动收纳 皮肤 / IGS / 天音小手机，零正文遮挡）
+  // =========================================================
+  let topDockActive = false;
+  let qrDockCollapsed = false;
+  let qrDockObserverStarted = false;
+  let qrDockResizeObs = null;
+  let qrDockTrackedEl = null;
+  let lastPostedDockActive = null;
+  let lastQrDockSig = '';
+  let lastQrDockPosKey = '';
+  const qrDockExternalItems = new Map(); // id -> { id, label, order, online, badge, icon }
+
+  function postDockStatusToTop(active, force) {
+    if (IS_TOP || IS_MCP_APP_FRAME) return;
+    const next = !!active;
+    if (!force && lastPostedDockActive === next) return;
+    lastPostedDockActive = next;
+    try {
+      if (window.top && window.top !== window) {
+        window.top.postMessage({ type: 'agy-qr-dock-status', active: next }, '*');
+      }
+    } catch { /* ignore */ }
+  }
+
+  function findComposerAnchor() {
+    const selectors = [
+      '[id="antigravity.agentSidePanelInputBox"]',
+      '.surface-composer',
+      '.surface-composer-card'
+    ];
+    for (const sel of selectors) {
+      try {
+        const el = document.querySelector(sel);
+        if (el) {
+          const r = el.getBoundingClientRect();
+          if (r.width >= 140 && r.height >= 24) return el;
+        }
+      } catch { /* ignore */ }
+    }
+    return null;
+  }
+
+  function syncQrDockPosition() {
+    const bar = document.getElementById(QR_DOCK_ID);
+    if (!bar) return;
+    const anchor = findComposerAnchor();
+    if (!anchor || prefs.dockMode !== 'composer' || !prefs.showFab) {
+      if (lastQrDockPosKey !== 'none') {
+        lastQrDockPosKey = 'none';
+        bar.style.setProperty('display', 'none', 'important');
+      }
+      postDockStatusToTop(false);
+      return;
+    }
+    if (qrDockResizeObs && qrDockTrackedEl !== anchor) {
+      try { qrDockResizeObs.disconnect(); } catch { /* ignore */ }
+      qrDockTrackedEl = anchor;
+      try { qrDockResizeObs.observe(anchor); } catch { /* ignore */ }
+    }
+    const card = anchor.querySelector('.surface-composer-card') || anchor;
+    const cr = card.getBoundingClientRect();
+    const left = Math.max(8, Math.round(cr.left));
+    const width = Math.max(180, Math.min(window.innerWidth - 16, Math.round(cr.width)));
+    const top = Math.max(46, Math.round(cr.top - 30));
+    const posKey = `flex|${left}|${width}|${top}`;
+    if (lastQrDockPosKey !== posKey) {
+      lastQrDockPosKey = posKey;
+      bar.style.setProperty('display', 'flex', 'important');
+      bar.style.setProperty('left', `${left}px`, 'important');
+      bar.style.setProperty('width', `${width}px`, 'important');
+      bar.style.setProperty('top', `${top}px`, 'important');
+    }
+    postDockStatusToTop(true);
+  }
+
+  function renderQrDock(forceRebuild) {
+    if (IS_TOP || IS_MCP_APP_FRAME || !document.body) return;
+    let bar = document.getElementById(QR_DOCK_ID);
+    if (prefs.dockMode !== 'composer' || !prefs.showFab) {
+      lastQrDockSig = '';
+      lastQrDockPosKey = '';
+      if (bar) bar.remove();
+      postDockStatusToTop(false);
+      return;
+    }
+
+    const externals = Array.from(qrDockExternalItems.values()).sort((a, b) => (a.order || 50) - (b.order || 50));
+    const sig = [
+      prefs.enabled ? '1' : '0',
+      prefs.theme,
+      qrDockCollapsed ? '1' : '0',
+      externals.map((it) => `${it.id}|${it.label}|${it.title || ''}|${it.order}|${it.online ? 1 : 0}|${it.badge || 0}|${it.icon || ''}|${it.shimmer || ''}`).join(';')
+    ].join('::');
+
+    if (bar && bar.parentElement === document.body && !forceRebuild && lastQrDockSig === sig) {
+      syncQrDockPosition();
+      return;
+    }
+
+    const t = THEMES[prefs.theme] || THEMES.sage;
+    const csLock = t.mode === 'dark' ? 'only dark' : 'only light';
+    const fontStack = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei UI",system-ui,sans-serif';
+
+    const maxShimmer = externals.some((it) => it.shimmer === 'reached')
+      ? 'reached'
+      : externals.some((it) => it.shimmer === 'near')
+      ? 'near'
+      : '';
+
+    if (maxShimmer && !document.getElementById('agy-qr-dock-fx-style')) {
+      const fx = document.createElement('style');
+      fx.id = 'agy-qr-dock-fx-style';
+      fx.textContent = [
+        '@keyframes agyQrShimmerFlow{0%{background-position:220% 50%}100%{background-position:-40% 50%}}',
+        '@keyframes agyQrGlowPulse{0%,100%{box-shadow:0 2px 10px rgba(245,211,92,0.34),0 0 0 0 rgba(245,211,92,0.18)}50%{box-shadow:0 3px 16px rgba(245,211,92,0.58),0 0 12px 2px rgba(250,226,128,0.34)}}'
+      ].join('');
+      (document.head || document.documentElement).appendChild(fx);
+    }
+
+    const buildShimmerExtraCss = (mode) => {
+      if (!mode) return '';
+      if (mode === 'reached') {
+        const grad = t.mode === 'dark'
+          ? `linear-gradient(110deg,${t.popover} 0%,rgba(245,211,92,0.24) 28%,rgba(255,244,184,0.46) 50%,rgba(245,211,92,0.24) 72%,${t.popover} 100%)`
+          : `linear-gradient(110deg,${t.popover} 0%,#fdf4c6 26%,#fae384 44%,#fffef5 52%,#fae384 60%,#fdf4c6 78%,${t.popover} 100%)`;
+        return [
+          `background-image:${grad} !important`,
+          'background-size:260% 100% !important',
+          'animation:agyQrShimmerFlow 2.1s linear infinite,agyQrGlowPulse 2.1s ease-in-out infinite !important',
+          'font-weight:600 !important'
+        ].join(';');
+      }
+      const gradNear = t.mode === 'dark'
+        ? `linear-gradient(110deg,${t.popover} 0%,${t.popover} 26%,rgba(245,211,92,0.16) 44%,rgba(255,244,184,0.30) 52%,rgba(245,211,92,0.16) 60%,${t.popover} 76%,${t.popover} 100%)`
+        : `linear-gradient(110deg,${t.popover} 0%,${t.popover} 24%,#fcf4ce 44%,#fffdf4 52%,#fcf4ce 60%,${t.popover} 78%,${t.popover} 100%)`;
+      return [
+        `background-image:${gradNear} !important`,
+        'background-size:260% 100% !important',
+        'animation:agyQrShimmerFlow 3.2s linear infinite !important',
+        'box-shadow:0 2px 10px rgba(245,211,92,0.26) !important'
+      ].join(';');
+    };
+
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = QR_DOCK_ID;
+      document.body.appendChild(bar);
+    } else if (bar.parentElement !== document.body) {
+      document.body.appendChild(bar);
+    }
+    lastQrDockSig = sig;
+    lastQrDockPosKey = '';
+
+    bar.style.cssText = [
+      'position:fixed !important',
+      'z-index:99985 !important',
+      'height:28px !important',
+      'display:flex !important',
+      'align-items:center !important',
+      'justify-content:center !important',
+      'gap:6px !important',
+      'padding:0 4px !important',
+      'box-sizing:border-box !important',
+      'overflow-x:auto !important',
+      'overflow-y:visible !important',
+      'scrollbar-width:none !important',
+      'pointer-events:none !important',
+      'background:transparent !important',
+      `color-scheme:${csLock} !important`,
+      'forced-color-adjust:none !important'
+    ].join(';');
+
+    const pillCss = [
+      'pointer-events:auto !important',
+      'display:inline-flex !important',
+      'align-items:center !important',
+      'justify-content:center !important',
+      'gap:5px !important',
+      'height:24px !important',
+      'padding:0 10px !important',
+      'border-radius:999px !important',
+      'border:none !important',
+      `background-color:${t.popover} !important`,
+      `background-image:linear-gradient(${t.popover}, ${t.popover}) !important`,
+      `color:${t.text} !important`,
+      `font-family:${fontStack} !important`,
+      'font-size:11px !important',
+      'font-weight:500 !important',
+      'line-height:1 !important',
+      'white-space:nowrap !important',
+      'cursor:pointer !important',
+      'flex-shrink:0 !important',
+      `box-shadow:${t.mode === 'dark' ? '0 2px 8px rgba(0,0,0,0.34)' : '0 1px 6px rgba(60,72,96,0.10)'} !important`,
+      'user-select:none !important',
+      `color-scheme:${csLock} !important`,
+      'forced-color-adjust:none !important'
+    ].join(';');
+
+    const children = [];
+
+    if (qrDockCollapsed) {
+      // 收起状态：只留 1 颗居中紧凑胶囊（有未读时透出小红点），点一下展开全部，绝不拆成两个按钮
+      const totalUnread = externals.reduce((sum, it) => sum + (Number(it.badge) || 0), 0);
+      const collapsedInner = [
+        makeSvg(prefs.enabled ? t.iconType : 'pause', 11, prefs.enabled ? t.accent : t.textMuted),
+        makeEl('span', `color:${t.textSub} !important;background:transparent !important;`, { text: '工具栏' })
+      ];
+      if (totalUnread > 0) {
+        collapsedInner.push(makeEl('span', [
+          'min-width:14px !important',
+          'height:14px !important',
+          'padding:0 4px !important',
+          'border-radius:999px !important',
+          'background:#e11d48 !important',
+          'color:#ffffff !important',
+          'font-size:9.5px !important',
+          'font-weight:700 !important',
+          'display:inline-flex !important',
+          'align-items:center !important',
+          'justify-content:center !important',
+          'line-height:1 !important'
+        ].join(';'), { text: totalUnread > 99 ? '99+' : String(totalUnread) }));
+      }
+      const collapsedCss = maxShimmer ? `${pillCss};${buildShimmerExtraCss(maxShimmer)}` : pillCss;
+      children.push(makeEl('button', collapsedCss, {
+        type: 'button',
+        title: maxShimmer === 'reached' ? '有水位线提醒，点击展开工具栏' : '展开输入框工具栏',
+        onclick: (e) => {
+          e.stopPropagation();
+          qrDockCollapsed = false;
+          renderQrDock();
+        }
+      }, collapsedInner));
+    } else {
+      // 展开状态：整组居中并排，样式完全一致
+      const skinBtn = makeEl('button', pillCss, {
+        type: 'button',
+        title: '打开皮肤与排版面板',
+        onclick: (e) => {
+          e.stopPropagation();
+          try { window.top.postMessage({ type: 'agy-qr-dock-action', id: 'cream', action: 'toggle' }, '*'); } catch { /* ignore */ }
+        }
+      }, [
+        makeSvg(prefs.enabled ? t.iconType : 'pause', 11, prefs.enabled ? t.accent : t.textMuted),
+        makeEl('span', `color:${t.text} !important;background:transparent !important;`, { text: '皮肤' })
+      ]);
+      children.push(skinBtn);
+
+      for (const item of externals) {
+        const inner = [];
+        if (item.icon === 'phone') {
+          inner.push(makeSvg('phone', 11, t.accent));
+        } else if (item.icon === 'stage') {
+          const dotColor = item.shimmer === 'reached' ? '#f0c438' : (item.shimmer === 'near' ? '#f2cc4d' : (item.online ? '#2e8b57' : t.textMuted));
+          inner.push(makeEl('span', `width:6px !important;height:6px !important;border-radius:50% !important;background:${dotColor} !important;display:inline-block !important;flex-shrink:0 !important;`));
+        }
+        inner.push(makeEl('span', `color:${t.text} !important;background:transparent !important;`, { text: item.label || item.id }));
+        if (item.icon === 'phone') {
+          inner.push(makeEl('span', `width:5.5px !important;height:5.5px !important;border-radius:50% !important;background:${item.online ? '#22c55e' : '#d97706'} !important;display:inline-block !important;flex-shrink:0 !important;`));
+        }
+        if (item.badge && Number(item.badge) > 0) {
+          inner.push(makeEl('span', [
+            'min-width:14px !important',
+            'height:14px !important',
+            'padding:0 4px !important',
+            'border-radius:999px !important',
+            'background:#e11d48 !important',
+            'color:#ffffff !important',
+            'font-size:9.5px !important',
+            'font-weight:700 !important',
+            'display:inline-flex !important',
+            'align-items:center !important',
+            'justify-content:center !important',
+            'line-height:1 !important'
+          ].join(';'), { text: Number(item.badge) > 99 ? '99+' : String(item.badge) }));
+        }
+
+        const itemPillCss = item.shimmer ? `${pillCss};${buildShimmerExtraCss(item.shimmer)}` : pillCss;
+        children.push(makeEl('button', itemPillCss, {
+          type: 'button',
+          title: item.title || item.label || item.id,
+          onclick: (e) => {
+            e.stopPropagation();
+            try { window.top.postMessage({ type: 'agy-qr-dock-action', id: item.id, action: 'toggle' }, '*'); } catch { /* ignore */ }
+          }
+        }, inner));
+      }
+
+      if (externals.length > 0) {
+        children.push(makeEl('button', [
+          'pointer-events:auto !important',
+          'display:inline-flex !important',
+          'align-items:center !important',
+          'justify-content:center !important',
+          'width:24px !important',
+          'height:24px !important',
+          'padding:0 !important',
+          'border-radius:999px !important',
+          'border:none !important',
+          `background-color:${t.oat} !important`,
+          `color:${t.textSub} !important`,
+          'font-size:12px !important',
+          'line-height:1 !important',
+          'cursor:pointer !important',
+          'flex-shrink:0 !important',
+          `color-scheme:${csLock} !important`,
+          'forced-color-adjust:none !important'
+        ].join(';'), {
+          type: 'button',
+          title: '收起工具栏',
+          text: '−',
+          onclick: (e) => {
+            e.stopPropagation();
+            qrDockCollapsed = true;
+            renderQrDock();
+          }
+        }));
+      }
+    }
+
+    bar.replaceChildren(...children);
+    syncQrDockPosition();
+  }
+
+  function startQrDockObserver() {
+    if (IS_TOP || IS_MCP_APP_FRAME || qrDockObserverStarted || !document.body) return;
+    qrDockObserverStarted = true;
+    if (typeof ResizeObserver === 'function') {
+      qrDockResizeObs = new ResizeObserver(() => syncQrDockPosition());
+    }
+    let posTimer = null;
+    const sched = () => {
+      if (posTimer) return;
+      posTimer = setTimeout(() => {
+        posTimer = null;
+        if (prefs.dockMode !== 'composer' || !prefs.showFab) return;
+        if (!document.getElementById(QR_DOCK_ID)) renderQrDock(true);
+        else syncQrDockPosition();
+      }, 150);
+    };
+    new MutationObserver((mutations) => {
+      if (prefs.dockMode !== 'composer' || !prefs.showFab) return;
+      let relevant = false;
+      for (let i = 0; i < mutations.length; i++) {
+        if (!isOwnUiNode(mutations[i].target)) {
+          relevant = true;
+          break;
+        }
+      }
+      if (relevant) sched();
+    }).observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', syncQrDockPosition);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncQrDockPosition);
+      window.visualViewport.addEventListener('scroll', syncQrDockPosition);
+    }
+    renderQrDock(true);
+    setTimeout(() => { renderQrDock(); postDockStatusToTop(prefs.dockMode === 'composer' && !!findComposerAnchor(), true); }, 700);
+    setTimeout(() => { renderQrDock(); postDockStatusToTop(prefs.dockMode === 'composer' && !!findComposerAnchor(), true); }, 2200);
+  }
+
+  function pushThemeIntoCurrentMcpFrame() {
+    const payload = buildThemeSyncPayload();
+    try { PAGE_WIN.__AGY_CREAM_LATEST__ = payload; } catch { /* ignore */ }
+    try { window.__AGY_CREAM_LATEST__ = payload; } catch { /* ignore */ }
+    try { PAGE_WIN.postMessage(payload, '*'); } catch { /* ignore */ }
+    try { if (window !== PAGE_WIN) window.postMessage(payload, '*'); } catch { /* ignore */ }
+  }
+
+  function applyTheme() {
+    if (IS_MCP_APP_FRAME) {
+      // MCP App 沙箱子域名专用轻桥接：绝不注入工作台样式污染小手机/骰盘，仅在首帧锁色并直推主题包
+      ensureMeta();
+      const t = THEMES[prefs.theme] || THEMES.sage;
+      if (document.documentElement) {
+        document.documentElement.style.setProperty('color-scheme', prefs.enabled ? (t.mode === 'dark' ? 'only dark' : 'only light') : 'normal', 'important');
+        document.documentElement.style.setProperty('forced-color-adjust', 'none', 'important');
+      }
+      pushThemeIntoCurrentMcpFrame();
+      return;
+    }
+
+    const parent = document.head || document.documentElement;
+    if (!parent) return;
+
+    let el = document.getElementById(STYLE_ID);
+    const css = buildCSS(prefs);
+    if (!css) {
+      if (el) el.remove();
+    } else {
+      if (!el) {
+        el = document.createElement('style');
+        el.id = STYLE_ID;
+        parent.appendChild(el);
+      } else if (parent.lastElementChild !== el) {
+        parent.appendChild(el);
+      }
+      if (el.textContent !== css) {
+        el.textContent = css;
+      }
+    }
+
+    ensureMeta();
+    if (prefs.enabled && prefs.theme === 'paperbook' && !paperbookBg) {
+      ensurePaperbookBgCached();
+    }
+    renderBgLayer();
+    broadcastThemeToSubframes();
+    if (!IS_TOP) {
+      if (!prefs.enabled || prefs.dialogueHighlight === 'off') clearDialogueHighlights();
+      else scheduleDialogueRefresh(60);
+      renderQrDock();
+    }
+    if (IS_TOP) {
+      if (prefs.dockMode !== 'composer') topDockActive = false;
+      renderSwitcherUI();
+    }
+  }
+
+  // =========================================================
+  // 本地相册选图并轻量压缩（不走外网、永不防盗链、秒开）
+  // =========================================================
+  function pickLocalImage(maxWidth, quality, onDone) {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.style.display = 'none';
+    document.body.appendChild(input);
+
+    input.addEventListener('change', () => {
+      const file = input.files && input.files[0];
+      input.remove();
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+            const w = Math.max(1, Math.round(img.width * scale));
+            const h = Math.max(1, Math.round(img.height * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            onDone(dataUrl);
+          } catch {
+            onDone(String(reader.result || ''));
+          }
+        };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(file);
+    });
+
+    input.click();
+  }
+
+  // =========================================================
+  // 迷你单色细线 SVG 悬浮切换面板（纯原生 DOM，零 innerHTML）
+  // =========================================================
+  let panelOpen = false;
+  let lastTapAt = 0;
+  let lastUiError = null;
+
+  function updatePrefs(patch) {
+    prefs = normalizePrefs({ ...prefs, ...patch });
+    lastAppliedSyncTs = Date.now();
+    savePrefs(prefs);
+    applyTheme();
+  }
+
+  function makeEl(tag, styles, props, children) {
+    const node = document.createElement(tag);
+    if (styles) node.style.cssText = styles;
+    if (props) {
+      for (const [k, v] of Object.entries(props)) {
+        if (k === 'text') node.textContent = v;
+        else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2), v);
+        else node.setAttribute(k, v);
+      }
+    }
+    if (children) {
+      for (const c of children) {
+        if (c) node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+      }
+    }
+    return node;
+  }
+
+  function makeSvg(iconType, size, color) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('width', String(size));
+    svg.setAttribute('height', String(size));
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', color || 'currentColor');
+    svg.setAttribute('stroke-width', '1.7');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.style.cssText = 'display:block !important;pointer-events:none !important;flex-shrink:0 !important;';
+
+    const add = (tag, attrs) => {
+      const n = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+      svg.appendChild(n);
+    };
+
+    if (iconType === 'moon') {
+      add('path', { d: 'M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.8 6.8 0 0 0 11 11Z' });
+    } else if (iconType === 'sparkle') {
+      // 四芒星（少女乌托邦单色细线图标）
+      add('path', { d: 'M12 3.5c.8 4.4 2.1 5.7 6.5 6.5-4.4.8-5.7 2.1-6.5 6.5-.8-4.4-2.1-5.7-6.5-6.5 4.4-.8 5.7-2.1 6.5-6.5Z' });
+      add('path', { d: 'M18.5 16.5v3M17 18h3' });
+    } else if (iconType === 'book') {
+      // 翻开纸书（纸书黄页单色细线图标）
+      add('path', { d: 'M3.5 6.5c2.8-.6 5.6 0 8.5 1.8 2.9-1.8 5.7-2.4 8.5-1.8v11.8c-2.8-.6-5.6 0-8.5 1.8-2.9-1.8-5.7-2.4-8.5-1.8V6.5Z' });
+      add('path', { d: 'M12 8.3v11.8' });
+    } else if (iconType === 'd20') {
+      // 二十面骰（羊皮手记单色细线图标）
+      add('path', { d: 'M12 2.8L19.8 7.3v9.4L12 21.2l-7.8-4.5V7.3L12 2.8Z' });
+      add('path', { d: 'M12 7.2L16.4 14.8H7.6L12 7.2Z' });
+      add('path', { d: 'M12 2.8V7.2M19.8 16.7l-3.4-1.9M4.2 16.7l3.4-1.9' });
+    } else if (iconType === 'flame') {
+      // 烛火提灯（烛火酒馆单色细线图标）
+      add('path', { d: 'M12 3.2c3.2 4 5.5 7 5.5 10.6a5.5 5.5 0 0 1-11 0c0-3.6 2.3-6.6 5.5-10.6Z' });
+      add('path', { d: 'M12 11.2c1.3 1.6 2 2.8 2 4.1a2 2 0 0 1-4 0c0-1.3.7-2.5 2-4.1Z' });
+    } else if (iconType === 'phone') {
+      add('rect', { x: '6', y: '2.8', width: '12', height: '18.4', rx: '2.6' });
+      add('path', { d: 'M10.5 17.8h3' });
+    } else if (iconType === 'pause') {
+      add('circle', { cx: '12', cy: '12', r: '7.5' });
+    } else {
+      add('path', { d: 'M18.5 5.5C13 5.5 7.5 8.5 6 15.5c-.3 1.4-.5 2.5-.5 3 2.5 0 6.8-.3 9.8-2.6 2.9-2.2 3.7-6.1 3.2-10.4Z' });
+      add('path', { d: 'M5.5 18.5c2.2-2.6 5.2-5.2 9-7.2' });
+    }
+    return svg;
+  }
+
+  function renderSwitcherUI() {
+    if (!IS_TOP || !document.body) return;
+    try {
+      let host = document.getElementById(UI_HOST_ID);
+
+      if (!prefs.showFab) {
+        if (host) host.remove();
+        return;
+      }
+
+      const t = THEMES[prefs.theme] || THEMES.sage;
+      if (!host) {
+        host = document.createElement('div');
+        host.id = UI_HOST_ID;
+      }
+      if (host.parentElement !== document.body || document.body.lastElementChild !== host) {
+        document.body.appendChild(host);
+      }
+
+      const csLock = t.mode === 'dark' ? 'only dark' : 'only light';
+
+      host.style.cssText = [
+        'position:fixed !important',
+        'top:0 !important',
+        'left:0 !important',
+        'width:100vw !important',
+        'height:100vh !important',
+        'pointer-events:none !important',
+        'z-index:2147483647 !important',
+        'background:transparent !important',
+        'border:none !important',
+        'margin:0 !important',
+        'padding:0 !important',
+        'display:block !important',
+        'visibility:visible !important',
+        'opacity:1 !important',
+        `color-scheme:${csLock} !important`,
+        'forced-color-adjust:none !important'
+      ].join(';');
+
+      const vh = window.innerHeight || document.documentElement.clientHeight || 720;
+      const clampedTop = Math.max(54, Math.min(vh - 120, prefs.fabTop || 64));
+      const hideRightFab = prefs.dockMode === 'composer' && topDockActive;
+      const panelTop = hideRightFab
+        ? Math.max(48, Math.min(vh - 465, vh - 490))
+        : Math.max(48, Math.min(vh - 465, clampedTop + 32));
+      const fontStack = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei UI",system-ui,sans-serif';
+
+      const backdrop = makeEl('div', [
+        'position:fixed !important',
+        'inset:0 !important',
+        `pointer-events:${panelOpen ? 'auto' : 'none'} !important`,
+        'background:transparent !important'
+      ].join(';'), {
+        onclick: () => {
+          if (!panelOpen) return;
+          panelOpen = false;
+          renderSwitcherUI();
+        }
+      });
+
+      const fabIcon = makeSvg(prefs.enabled ? t.iconType : 'pause', 13, prefs.enabled ? t.accent : t.textMuted);
+
+      const fab = makeEl('div', [
+        'position:fixed !important',
+        'right:14px !important',
+        `top:${clampedTop}px !important`,
+        'width:28px !important',
+        'height:28px !important',
+        'border-radius:50% !important',
+        'border:none !important',
+        `background-color:${t.popover} !important`,
+        `background-image:linear-gradient(${t.popover}, ${t.popover}) !important`,
+        `color:${t.accent} !important`,
+        'box-shadow:0 2px 8px rgba(0,0,0,0.08) !important',
+        '-webkit-appearance:none !important',
+        'appearance:none !important',
+        `display:${hideRightFab ? 'none' : 'flex'} !important`,
+        'align-items:center !important',
+        'justify-content:center !important',
+        'padding:0 !important',
+        'margin:0 !important',
+        'cursor:pointer !important',
+        'pointer-events:auto !important',
+        `opacity:${panelOpen ? '1' : '0.88'} !important`,
+        'touch-action:none !important',
+        'user-select:none !important',
+        `color-scheme:${csLock} !important`,
+        'forced-color-adjust:none !important',
+        'z-index:2147483647 !important'
+      ].join(';'), {
+        id: 'agy-cream-fab',
+        role: 'button',
+        tabindex: '0',
+        title: '点此打开皮肤面板 · 上下拖动可调位置'
+      }, [fabIcon]);
+
+      // 稳定触控交互：移动超过 18px 才算拖动，否则原生 click 零延迟秒开面板（避开安卓侧滑返回误触）
+      let dragStartY = 0;
+      let startTop = clampedTop;
+      let dragged = false;
+      let suppressNextClick = false;
+
+      fab.addEventListener('pointerdown', e => {
+        dragStartY = e.clientY;
+        startTop = clampedTop;
+        dragged = false;
+      });
+
+      fab.addEventListener('pointermove', e => {
+        if (!dragStartY) return;
+        const dy = e.clientY - dragStartY;
+        if (Math.abs(dy) > 18) {
+          dragged = true;
+          const nextTop = Math.max(54, Math.min(vh - 120, startTop + dy));
+          fab.style.setProperty('top', `${nextTop}px`, 'important');
+          prefs.fabTop = Math.round(nextTop);
+        }
+      });
+
+      const finishDrag = () => {
+        if (dragged) {
+          suppressNextClick = true;
+          setTimeout(() => { suppressNextClick = false; }, 120);
+          savePrefs(prefs);
+          renderSwitcherUI();
+        }
+        dragStartY = 0;
+        dragged = false;
+      };
+
+      fab.addEventListener('pointerup', finishDrag);
+      fab.addEventListener('pointercancel', finishDrag);
+
+      fab.addEventListener('click', e => {
+        e.stopPropagation();
+        if (suppressNextClick) return;
+        panelOpen = !panelOpen;
+        renderSwitcherUI();
+      });
+
+      const secLabelStyle = `font-size:9.5px !important;color:${t.textMuted} !important;letter-spacing:0.04em !important;display:flex !important;justify-content:space-between !important;align-items:center !important;background:transparent !important;`;
+
+      const themeList = makeEl('div', 'display:grid !important;grid-template-columns:1fr 1fr !important;gap:4px !important;background:transparent !important;', null,
+        Object.values(THEMES).map(item => {
+          const active = prefs.enabled && prefs.theme === item.id;
+          return makeEl('button', [
+            'width:100% !important',
+            'border:none !important',
+            `background:${active ? t.accentSoft : t.sidebarMuted} !important`,
+            `color:${t.text} !important`,
+            'border-radius:8px !important',
+            'padding:5px 7px !important',
+            'display:flex !important',
+            'align-items:center !important',
+            'gap:5px !important',
+            'cursor:pointer !important',
+            `font-family:${fontStack} !important`,
+            'font-size:10.5px !important',
+            `font-weight:${active ? '600' : '400'} !important`,
+            'text-align:left !important'
+          ].join(';'), {
+            type: 'button',
+            onclick: () => {
+              panelOpen = false;
+              updatePrefs({ enabled: true, theme: item.id });
+            }
+          }, [
+            makeEl('span', `width:11px !important;height:11px !important;border-radius:50% !important;border:1px solid ${item.dot} !important;background:${item.swatch} !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;flex-shrink:0 !important;`, null, [
+              makeEl('span', `width:4.5px !important;height:4.5px !important;border-radius:50% !important;background:${item.dot} !important;display:block !important;`)
+            ]),
+            makeEl('span', `color:${t.text} !important;background:transparent !important;flex:1 !important;`, { text: item.name }),
+            makeSvg(item.iconType, 11, active ? t.accent : t.textMuted)
+          ]);
+        })
+      );
+
+      const segBtnStyle = active => [
+        'border:none !important',
+        `background:${active ? t.accent : 'transparent'} !important`,
+        `color:${active ? t.accentText : t.textSub} !important`,
+        `font-family:${fontStack} !important`,
+        'font-size:10px !important',
+        `font-weight:${active ? '600' : '400'} !important`,
+        'padding:3.5px 0 !important',
+        'border-radius:6px !important',
+        'cursor:pointer !important'
+      ].join(';');
+
+      const dockSeg = makeEl('div', `display:grid !important;grid-template-columns:1fr 1fr !important;gap:3px !important;background:${t.sidebarMuted} !important;padding:2px !important;border-radius:8px !important;`, null, [
+        makeEl('button', segBtnStyle(prefs.dockMode === 'composer'), {
+          type: 'button',
+          text: '输入框栏',
+          onclick: () => updatePrefs({ dockMode: 'composer' })
+        }),
+        makeEl('button', segBtnStyle(prefs.dockMode === 'fab'), {
+          type: 'button',
+          text: '悬浮球',
+          onclick: () => updatePrefs({ dockMode: 'fab' })
+        })
+      ]);
+
+      const composerSeg = makeEl('div', `display:grid !important;grid-template-columns:1fr 1fr !important;gap:3px !important;background:${t.sidebarMuted} !important;padding:2px !important;border-radius:8px !important;`, null, [
+        makeEl('button', segBtnStyle(prefs.composerStyle === 'matte'), {
+          type: 'button',
+          text: '柔雾融纸',
+          onclick: () => updatePrefs({ composerStyle: 'matte' })
+        }),
+        makeEl('button', segBtnStyle(prefs.composerStyle === 'stationery'), {
+          type: 'button',
+          text: '信纸底线',
+          onclick: () => updatePrefs({ composerStyle: 'stationery' })
+        })
+      ]);
+
+      const dialogueSeg = makeEl('div', `display:grid !important;grid-template-columns:1fr 1fr 1fr !important;gap:3px !important;background:${t.sidebarMuted} !important;padding:2px !important;border-radius:8px !important;`, null, [
+        ['off', '关闭'],
+        ['theme', '随主题'],
+        ['cinnabar', '朱赭']
+      ].map(([key, label]) =>
+        makeEl('button', segBtnStyle(prefs.dialogueHighlight === key), {
+          type: 'button',
+          text: label,
+          onclick: () => updatePrefs({ dialogueHighlight: key })
+        })
+      ));
+
+      const indentSeg = makeEl('div', `display:grid !important;grid-template-columns:1fr 1fr !important;gap:3px !important;background:${t.sidebarMuted} !important;padding:2px !important;border-radius:8px !important;`, null, [
+        makeEl('button', segBtnStyle(!prefs.paragraphIndent), {
+          type: 'button',
+          text: '无缩进',
+          onclick: () => updatePrefs({ paragraphIndent: false })
+        }),
+        makeEl('button', segBtnStyle(!!prefs.paragraphIndent), {
+          type: 'button',
+          text: '首行 2em',
+          onclick: () => updatePrefs({ paragraphIndent: true })
+        })
+      ]);
+
+      // 装扮贴图（自选相册壁纸 / 顶栏横幅 + 薄纱浓度）
+      const smallChipStyle = active => [
+        'border:none !important',
+        `background:${active ? t.accentSoft : t.sidebarMuted} !important`,
+        `color:${active ? t.text : t.textSub} !important`,
+        `font-family:${fontStack} !important`,
+        'font-size:9.5px !important',
+        `font-weight:${active ? '600' : '400'} !important`,
+        'padding:4px 0 !important',
+        'border-radius:7px !important',
+        'cursor:pointer !important'
+      ].join(';');
+
+      const dressRow = makeEl('div', 'display:grid !important;grid-template-columns:1fr 1fr !important;gap:4px !important;background:transparent !important;', null, [
+        makeEl('button', smallChipStyle(!!customBg), {
+          type: 'button',
+          text: customBg ? '换背景图' : '选背景图',
+          onclick: () => {
+            pickLocalImage(960, 0.82, dataUrl => {
+              customBg = dataUrl;
+              lastAppliedSyncTs = Date.now();
+              gmSet(BG_IMAGE_KEY, dataUrl);
+              applyTheme();
+            });
+          }
+        }),
+        makeEl('button', smallChipStyle(!!customHeader), {
+          type: 'button',
+          text: customHeader ? '换顶栏图' : '选顶栏图',
+          onclick: () => {
+            pickLocalImage(900, 0.84, dataUrl => {
+              customHeader = dataUrl;
+              lastAppliedSyncTs = Date.now();
+              gmSet(HEADER_IMAGE_KEY, dataUrl);
+              applyTheme();
+            });
+          }
+        })
+      ]);
+
+      const veilRow = customBg
+        ? makeEl('div', `display:grid !important;grid-template-columns:1fr 1fr 1fr !important;gap:3px !important;background:${t.sidebarMuted} !important;padding:2px !important;border-radius:8px !important;`, null, [
+            ['clear', '透图'],
+            ['mid', '柔纱'],
+            ['soft', '轻雾']
+          ].map(([key, label]) =>
+            makeEl('button', segBtnStyle(prefs.veilLevel === key), {
+              type: 'button',
+              text: label,
+              onclick: () => updatePrefs({ veilLevel: key })
+            })
+          ))
+        : null;
+
+      const sizeRow = makeEl('div', 'display:grid !important;grid-template-columns:repeat(4,1fr) !important;gap:3px !important;background:transparent !important;', null,
+        [12, 12.5, 13, 13.5].map(sz => {
+          const active = prefs.fontSize === sz;
+          return makeEl('button', smallChipStyle(active), {
+            type: 'button',
+            text: String(sz),
+            onclick: () => updatePrefs({ fontSize: sz })
+          });
+        })
+      );
+
+      const fontWeightRow = makeEl('div', 'display:grid !important;grid-template-columns:repeat(4,1fr) !important;gap:3px !important;background:transparent !important;', null,
+        [
+          [300, '细'],
+          [400, '标准'],
+          [500, '中等'],
+          [600, '偏粗']
+        ].map(([fw, label]) => {
+          const active = (prefs.fontWeight || 400) === fw;
+          return makeEl('button', `${smallChipStyle(active)};font-weight:${fw} !important;`, {
+            type: 'button',
+            text: label,
+            onclick: () => updatePrefs({ fontWeight: fw })
+          });
+        })
+      );
+
+      const lineHeightRow = makeEl('div', 'display:grid !important;grid-template-columns:repeat(4,1fr) !important;gap:3px !important;background:transparent !important;', null,
+        [1.65, 1.78, 1.92, 2.08].map(lh => {
+          const active = Math.abs((prefs.lineHeight || 1.78) - lh) < 0.01;
+          return makeEl('button', smallChipStyle(active), {
+            type: 'button',
+            text: String(lh),
+            onclick: () => updatePrefs({ lineHeight: lh })
+          });
+        })
+      );
+
+      const paraGapRow = makeEl('div', 'display:grid !important;grid-template-columns:repeat(4,1fr) !important;gap:3px !important;background:transparent !important;', null,
+        [
+          [0.45, '紧'],
+          [0.75, '适中'],
+          [1.05, '舒展'],
+          [1.4, '宽']
+        ].map(([gap, label]) => {
+          const active = Math.abs((prefs.paragraphGap ?? 0.75) - gap) < 0.01;
+          return makeEl('button', smallChipStyle(active), {
+            type: 'button',
+            text: label,
+            onclick: () => updatePrefs({ paragraphGap: gap })
+          });
+        })
+      );
+
+      const ghostStyle = `border:none !important;background:transparent !important;color:${t.textSub} !important;font-family:${fontStack} !important;font-size:10px !important;padding:2px 2px !important;cursor:pointer !important;display:inline-flex !important;align-items:center !important;gap:4px !important;`;
+
+      const footChildren = [
+        makeEl('button', ghostStyle, {
+          type: 'button',
+          text: prefs.enabled ? '暂停' : '开启',
+          onclick: () => {
+            panelOpen = false;
+            updatePrefs({ enabled: !prefs.enabled });
+          }
+        })
+      ];
+
+      if (customBg || customHeader) {
+        footChildren.push(
+          makeEl('button', ghostStyle, {
+            type: 'button',
+            text: '清贴图',
+            onclick: () => {
+              customBg = '';
+              customHeader = '';
+              lastAppliedSyncTs = Date.now();
+              gmSet(BG_IMAGE_KEY, '');
+              gmSet(HEADER_IMAGE_KEY, '');
+              applyTheme();
+            }
+          })
+        );
+      } else {
+        const isTrpg = prefs.theme === 'parchment' || prefs.theme === 'tavern' || prefs.theme === 'paperbook';
+        const nextTheme = isTrpg
+          ? (prefs.theme === 'tavern' ? THEMES.paperbook : THEMES.tavern)
+          : (prefs.theme === 'night' ? THEMES.sage : THEMES.night);
+        const quickLabel = isTrpg
+          ? (prefs.theme === 'tavern' ? '切纸书' : '切酒馆')
+          : (prefs.theme === 'night' ? '切奶油' : '切冷灰');
+        footChildren.push(
+          makeEl('button', ghostStyle, {
+            type: 'button',
+            onclick: () => {
+              panelOpen = false;
+              updatePrefs({ enabled: true, theme: nextTheme.id });
+            }
+          }, [
+            makeSvg(nextTheme.iconType, 10, t.accent),
+            makeEl('span', `color:${t.textSub} !important;background:transparent !important;`, { text: quickLabel })
+          ])
+        );
+      }
+
+      const diagBtn = makeEl('button', ghostStyle, {
+        type: 'button',
+        text: '变色日志',
+        onclick: () => {
+          panelOpen = false;
+          renderSwitcherUI();
+          runThemeBridgeDiagnostic();
+        }
+      });
+      footChildren.push(diagBtn);
+
+      const footRow = makeEl('div', 'border:none !important;padding-top:4px !important;display:flex !important;justify-content:space-between !important;align-items:center !important;gap:4px !important;flex-wrap:wrap !important;background:transparent !important;', null, footChildren);
+
+      const panelPosCss = hideRightFab
+        ? [
+            'left:50% !important',
+            'transform:translateX(-50%) !important',
+            'bottom:96px !important',
+            'width:min(264px, calc(100vw - 28px)) !important',
+            'max-height:calc(100vh - 152px) !important'
+          ]
+        : [
+            'right:14px !important',
+            `top:${Math.max(48, Math.min(vh - 380, panelTop))}px !important`,
+            'width:min(236px, calc(100vw - 28px)) !important',
+            'max-height:calc(100vh - 108px) !important'
+          ];
+
+      const panel = makeEl('div', [
+        'position:fixed !important',
+        ...panelPosCss,
+        'overflow-y:auto !important',
+        'scrollbar-width:none !important',
+        '-ms-overflow-style:none !important',
+        '-webkit-overflow-scrolling:touch !important',
+        'box-sizing:border-box !important',
+        'padding:9px !important',
+        'border-radius:14px !important',
+        'border:none !important',
+        `background-color:${t.popover} !important`,
+        `background-image:linear-gradient(${t.popover}, ${t.popover}) !important`,
+        `color:${t.text} !important`,
+        `box-shadow:${t.panelShadow} !important`,
+        `font-family:${fontStack} !important`,
+        'font-size:10.5px !important',
+        `display:${panelOpen ? 'flex' : 'none'} !important`,
+        'flex-direction:column !important',
+        'gap:5px !important',
+        'pointer-events:auto !important',
+        `color-scheme:${csLock} !important`,
+        'forced-color-adjust:none !important',
+        'z-index:2147483647 !important'
+      ].join(';'), { id: 'agy-cream-panel' }, [
+        makeEl('div', secLabelStyle, null, [
+          makeEl('span', 'background:transparent !important;', { text: '皮肤' }),
+          makeEl('span', 'background:transparent !important;', { text: `v${SCRIPT_VERSION}` })
+        ]),
+        themeList,
+        makeEl('div', secLabelStyle, null, [makeEl('span', 'background:transparent !important;', { text: '台词高亮' })]),
+        dialogueSeg,
+        makeEl('div', secLabelStyle, null, [makeEl('span', 'background:transparent !important;', { text: '正文排版' })]),
+        indentSeg,
+        makeEl('div', secLabelStyle, null, [makeEl('span', 'background:transparent !important;', { text: '装扮贴图（相册）' })]),
+        dressRow,
+        veilRow,
+        makeEl('div', secLabelStyle, null, [makeEl('span', 'background:transparent !important;', { text: '工具栏形态' })]),
+        dockSeg,
+        makeEl('div', secLabelStyle, null, [makeEl('span', 'background:transparent !important;', { text: '输入框' })]),
+        composerSeg,
+        makeEl('div', secLabelStyle, null, [
+          makeEl('span', 'background:transparent !important;', { text: '字号' }),
+          makeEl('span', 'background:transparent !important;', { text: `${prefs.fontSize}px` })
+        ]),
+        sizeRow,
+        makeEl('div', secLabelStyle, null, [
+          makeEl('span', 'background:transparent !important;', { text: '字重' }),
+          makeEl('span', 'background:transparent !important;', { text: String(prefs.fontWeight || 400) })
+        ]),
+        fontWeightRow,
+        makeEl('div', secLabelStyle, null, [
+          makeEl('span', 'background:transparent !important;', { text: '行距' }),
+          makeEl('span', 'background:transparent !important;', { text: String(prefs.lineHeight) })
+        ]),
+        lineHeightRow,
+        makeEl('div', secLabelStyle, null, [
+          makeEl('span', 'background:transparent !important;', { text: '段距' }),
+          makeEl('span', 'background:transparent !important;', { text: `${prefs.paragraphGap}em` })
+        ]),
+        paraGapRow,
+        footRow
+      ]);
+
+      host.replaceChildren(backdrop, fab, panel);
+      lastUiError = null;
+    } catch (err) {
+      lastUiError = String(err && err.message ? err.message : err);
+    }
+  }
+
+  function openDiagModal(title, text) {
+    const MODAL_ID = 'agy-cream-diag-modal';
+    const existing = document.getElementById(MODAL_ID);
+    if (existing) existing.remove();
+
+    const t = THEMES[prefs.theme] || THEMES.sage;
+    const csLock = t.mode === 'dark' ? 'dark only' : 'light only';
+    const fontStack = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei UI",system-ui,sans-serif';
+
+    const statusSpan = makeEl('span', `font-size:11px !important;color:${t.accent} !important;background:transparent !important;`, { text: '已生成（不含聊天正文）' });
+    const ta = makeEl('textarea', [
+      'width:100% !important',
+      'height:52vh !important',
+      'box-sizing:border-box !important',
+      'padding:8px !important',
+      'border-radius:8px !important',
+      `border:1px solid ${t.hairlineStrong} !important`,
+      `background:${t.canvas} !important`,
+      `color:${t.text} !important`,
+      'font-family:ui-monospace,Menlo,Consolas,monospace !important',
+      'font-size:11px !important',
+      'line-height:1.45 !important',
+      'resize:none !important',
+      'user-select:text !important'
+    ].join(';'), { readonly: 'readonly' });
+    ta.value = text;
+
+    const doCopy = () => {
+      const okMsg = () => { statusSpan.textContent = '已复制，直接粘贴发给 AI 即可！'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(okMsg).catch(() => {
+          ta.focus();
+          ta.select();
+          try { document.execCommand('copy'); okMsg(); } catch { statusSpan.textContent = '请长按全选下方文本复制'; }
+        });
+      } else {
+        ta.focus();
+        ta.select();
+        try { document.execCommand('copy'); okMsg(); } catch { statusSpan.textContent = '请长按全选下方文本复制'; }
+      }
+    };
+
+    const modal = makeEl('div', [
+      'position:fixed !important',
+      'inset:0 !important',
+      'z-index:2147483647 !important',
+      `background:${t.scrim} !important`,
+      'display:flex !important',
+      'align-items:center !important',
+      'justify-content:center !important',
+      'padding:14px !important',
+      'pointer-events:auto !important',
+      `color-scheme:${csLock} !important`,
+      'forced-color-adjust:none !important'
+    ].join(';'), {
+      id: MODAL_ID,
+      onclick: (e) => { if (e.target === modal) modal.remove(); }
+    }, [
+      makeEl('div', [
+        'width:min(94vw, 520px) !important',
+        'max-height:82vh !important',
+        'display:flex !important',
+        'flex-direction:column !important',
+        'gap:8px !important',
+        'padding:12px !important',
+        'border-radius:14px !important',
+        `background:${t.popover} !important`,
+        `color:${t.text} !important`,
+        `border:1px solid ${t.hairlineStrong} !important`,
+        `box-shadow:${t.panelShadow} !important`,
+        `font-family:${fontStack} !important`
+      ].join(';'), null, [
+        makeEl('div', 'display:flex !important;justify-content:space-between !important;align-items:center !important;gap:8px !important;background:transparent !important;', null, [
+          makeEl('span', `font-size:13px !important;font-weight:600 !important;color:${t.strong} !important;background:transparent !important;`, { text: title }),
+          makeEl('button', `border:1px solid ${t.hairlineStrong} !important;background:transparent !important;color:${t.textSub} !important;border-radius:6px !important;padding:3px 9px !important;font-size:11px !important;cursor:pointer !important;`, {
+            type: 'button',
+            text: '关闭',
+            onclick: () => modal.remove()
+          })
+        ]),
+        statusSpan,
+        ta,
+        makeEl('div', 'display:flex !important;justify-content:flex-end !important;gap:8px !important;background:transparent !important;', null, [
+          makeEl('button', `border:1px solid ${t.hairlineStrong} !important;background:transparent !important;color:${t.text} !important;border-radius:8px !important;padding:6px 12px !important;font-size:12px !important;cursor:pointer !important;`, {
+            type: 'button',
+            text: '全选',
+            onclick: () => { ta.focus(); ta.select(); }
+          }),
+          makeEl('button', `border:none !important;background:${t.accent} !important;color:${t.accentText} !important;border-radius:8px !important;padding:6px 14px !important;font-size:12px !important;font-weight:600 !important;cursor:pointer !important;`, {
+            type: 'button',
+            text: '一键复制日志',
+            onclick: doCopy
+          })
+        ])
+      ])
+    ]);
+
+    document.body.appendChild(modal);
+    doCopy();
+  }
+
+  function runThemeBridgeDiagnostic() {
+    const reqId = `diag_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    pendingDiagReq = { reqId, frames: {}, pongs: [] };
+
+    try {
+      gmSet(DIAG_BUS_KEY, JSON.stringify({ reqId, frames: {} }));
+      gmSet(DIAG_REQ_KEY, JSON.stringify({ reqId, ts: Date.now() }));
+    } catch (err) {
+      bridgeLog.diagErrors.push(`diagTrigger:${String(err && err.message ? err.message : err)}`);
+    }
+
+    // 同时通过 postMessage 向所有子帧（含 Shadow DOM）发诊断收集与 ping
+    broadcastThemeToSubframes(reqId);
+    for (const { el } of collectAllIframes(document)) {
+      try {
+        const cw = el.contentWindow;
+        if (cw && cw !== window && cw !== PAGE_WIN) {
+          cw.postMessage({ type: 'agy-cream-diag-req', reqId }, '*');
+        }
+      } catch { /* ignore */ }
+    }
+
+    setTimeout(() => {
+      const topSnap = buildFrameDiagSnapshot(null);
+      const mergedFrames = { ...(pendingDiagReq ? pendingDiagReq.frames : {}) };
+      try {
+        const raw = gmGet(DIAG_BUS_KEY, '{}');
+        const bus = typeof raw === 'string' ? JSON.parse(raw || '{}') : (raw || {});
+        if (bus && bus.reqId === reqId && bus.frames) {
+          for (const [k, v] of Object.entries(bus.frames)) {
+            mergedFrames[k] = v;
+          }
+        }
+      } catch { /* ignore */ }
+
+      const report = {
+        reportType: 'oat-cream-theme-bridge-diagnostic',
+        version: SCRIPT_VERSION,
+        time: new Date().toISOString(),
+        ua: (navigator.userAgent || '').slice(0, 120),
+        viewport: { w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio },
+        prefs: { enabled: prefs.enabled, theme: prefs.theme, mode: (THEMES[prefs.theme] || THEMES.sage).mode },
+        topFrame: topSnap,
+        subFrames: Object.values(mergedFrames),
+        pongs: pendingDiagReq ? pendingDiagReq.pongs : []
+      };
+      pendingDiagReq = null;
+      const text = '```json\n' + JSON.stringify(report, null, 2) + '\n```';
+      openDiagModal('跑团面板变色诊断日志', text);
+    }, 650);
+  }
+
+  function runDiagnostic() {
+    const host = document.getElementById(UI_HOST_ID);
+    const fab = document.getElementById('agy-cream-fab');
+    const r = fab ? fab.getBoundingClientRect() : null;
+    const fabCS = fab ? getComputedStyle(fab) : null;
+    const info = {
+      version: SCRIPT_VERSION,
+      frame: IS_TOP ? 'top' : 'iframe',
+      hostDomain: location.host,
+      prefs,
+      supportsCssHighlight: SUPPORTS_CSS_HIGHLIGHT,
+      hasCustomBg: !!customBg,
+      hasCustomHeader: !!customHeader,
+      fabMounted: !!fab,
+      fabBg: fabCS ? fabCS.backgroundColor : null,
+      fabColor: fabCS ? fabCS.color : null,
+      fabRect: r ? { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) } : null,
+      lastUiError
+    };
+    const text = '```json\n' + JSON.stringify(info, null, 2) + '\n```';
+    openDiagModal('顶层与悬浮钮诊断', text);
+  }
+
+  // 专门在聊天 iframe 内顺着输入框往外爬 6 层，精准揪出外圈残余壳子和发送键
+  function runComposerDiagnostic() {
+    const ce = document.querySelector('[contenteditable="true"], textarea');
+    const chain = [];
+    let cur = ce;
+    for (let depth = 0; cur && depth < 7; depth++, cur = cur.parentElement) {
+      const cs = getComputedStyle(cur);
+      const before = getComputedStyle(cur, '::before');
+      const after = getComputedStyle(cur, '::after');
+      const cls = (typeof cur.className === 'string' ? cur.className : '').trim();
+      chain.push({
+        depth,
+        tag: cur.tagName.toLowerCase(),
+        cls: cls.slice(0, 140),
+        bg: cs.backgroundColor,
+        bgImg: cs.backgroundImage !== 'none' ? cs.backgroundImage.slice(0, 80) : undefined,
+        border: cs.borderWidth !== '0px' ? `${cs.borderWidth} ${cs.borderStyle} ${cs.borderColor}` : undefined,
+        shadow: cs.boxShadow !== 'none' ? cs.boxShadow.slice(0, 80) : undefined,
+        outline: cs.outlineWidth !== '0px' ? `${cs.outlineWidth} ${cs.outlineColor}` : undefined,
+        radius: cs.borderRadius !== '0px' ? cs.borderRadius : undefined,
+        pad: cs.padding !== '0px' ? cs.padding : undefined,
+        before: before.content !== 'none' ? `${before.content} | bg:${before.backgroundColor} | b:${before.borderWidth}` : undefined,
+        after: after.content !== 'none' ? `${after.content} | bg:${after.backgroundColor} | b:${after.borderWidth}` : undefined
+      });
+    }
+
+    const btns = Array.from(document.querySelectorAll('button')).slice(-6).map(b => {
+      const cs = getComputedStyle(b);
+      return {
+        aria: b.getAttribute('aria-label') || undefined,
+        type: b.getAttribute('type') || undefined,
+        disabled: b.disabled || undefined,
+        cls: (typeof b.className === 'string' ? b.className : '').trim().slice(0, 90),
+        bg: cs.backgroundColor,
+        color: cs.color
+      };
+    });
+
+    const info = { version: SCRIPT_VERSION, frame: 'iframe', host: location.host, totalNodes: document.querySelectorAll('*').length, composerChain: chain, lastButtons: btns };
+    const text = '```json\n' + JSON.stringify(info, null, 2) + '\n```';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text)
+        .then(() => alert('输入框外框诊断已复制（不含聊天内容），直接发给 AI 即可一刀切修干净！'))
+        .catch(() => prompt('输入框外框诊断：', text));
+    } else {
+      prompt('输入框外框诊断：', text);
+    }
+  }
+
+  function keepStyleOnTop() {
+    applyTheme();
+    if (IS_MCP_APP_FRAME) {
+      setTimeout(pushThemeIntoCurrentMcpFrame, 120);
+      setTimeout(pushThemeIntoCurrentMcpFrame, 600);
+      return;
+    }
+    startDialogueObserver();
+    startIframeThemeObserver();
+    startQrDockObserver();
+
+    let healTimer = null;
+    const scheduleHeal = () => {
+      if (healTimer) return;
+      healTimer = setTimeout(() => {
+        healTimer = null;
+        if (!prefs.enabled) return;
+        const head = document.head || document.documentElement;
+        const el = document.getElementById(STYLE_ID);
+        if (!el || !el.textContent) {
+          applyTheme();
+        } else if (head && head.lastElementChild !== el) {
+          head.appendChild(el);
+        }
+        ensureMeta();
+        if (IS_TOP && prefs.showFab && !document.getElementById(UI_HOST_ID)) {
+          renderSwitcherUI();
+        }
+      }, 150);
+    };
+
+    if (document.head) {
+      new MutationObserver(scheduleHeal).observe(document.head, { childList: true });
+    }
+    if (document.documentElement) {
+      new MutationObserver(scheduleHeal).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+      });
+    }
+    if (document.body) {
+      new MutationObserver((mutations) => {
+        if (IS_TOP && prefs.showFab && !document.getElementById(UI_HOST_ID)) {
+          scheduleHeal();
+          return;
+        }
+        for (let i = 0; i < mutations.length; i++) {
+          if (mutations[i].type === 'attributes') {
+            scheduleHeal();
+            break;
+          }
+        }
+      }).observe(document.body, {
+        childList: IS_TOP,
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+      });
+    }
+
+    // 拦截 SPA 路由切换（点左侧边栏切对话时 pushState 不会触发 popstate）
+    try {
+      const hist = PAGE_WIN.history;
+      if (hist && !hist.__agyCreamHooked) {
+        hist.__agyCreamHooked = true;
+        ['pushState', 'replaceState'].forEach((fn) => {
+          const orig = hist[fn];
+          if (typeof orig === 'function') {
+            hist[fn] = function (...args) {
+              const ret = orig.apply(this, args);
+              setTimeout(() => {
+                syncPrefsFromStorage();
+                applyTheme();
+                if (IS_TOP) renderSwitcherUI();
+              }, 80);
+              setTimeout(() => {
+                syncPrefsFromStorage();
+                applyTheme();
+              }, 400);
+              return ret;
+            };
+          }
+        });
+      }
+    } catch { /* ignore */ }
+  }
+
+  let composerMenuRegistered = false;
+  function tryRegisterComposerMenu() {
+    if (IS_TOP || composerMenuRegistered || typeof GM_registerMenuCommand !== 'function') return;
+    if (document.querySelector('[contenteditable="true"], textarea')) {
+      composerMenuRegistered = true;
+      GM_registerMenuCommand('诊断输入框外壳与发送键层级', runComposerDiagnostic);
+    }
+  }
+
+  function registerMenus() {
+    if (typeof GM_registerMenuCommand !== 'function') return;
+
+    if (IS_TOP) {
+      GM_registerMenuCommand('轮换皮肤：燕麦 / 乌托邦 / 雾夜 / 纸书 / 羊皮 / 酒馆', () => {
+        const order = ['sage', 'utopia', 'night', 'paperbook', 'parchment', 'tavern'];
+        const nextId = order[(order.indexOf(prefs.theme) + 1) % order.length];
+        updatePrefs({ enabled: true, theme: nextId });
+      });
+
+      GM_registerMenuCommand('切换台词高亮：随主题 / 朱赭 / 关闭', () => {
+        const order = ['theme', 'cinnabar', 'off'];
+        const nextMode = order[(order.indexOf(prefs.dialogueHighlight) + 1) % order.length];
+        updatePrefs({ dialogueHighlight: nextMode });
+      });
+
+      GM_registerMenuCommand(`首行缩进：当前${prefs.paragraphIndent ? '已开启 (2em)' : '已关闭'}（点此切换）`, () => {
+        updatePrefs({ paragraphIndent: !prefs.paragraphIndent });
+      });
+
+      GM_registerMenuCommand(`工具栏形态：当前${prefs.dockMode === 'composer' ? '输入框顶栏 (QR风)' : '右侧悬浮球'}（点此切换）`, () => {
+        updatePrefs({ dockMode: prefs.dockMode === 'composer' ? 'fab' : 'composer' });
+      });
+
+      GM_registerMenuCommand(`悬浮圆钮：当前${prefs.showFab ? '已显示' : '已隐藏'}（点此切换）`, () => {
+        updatePrefs({ showFab: !prefs.showFab });
+      });
+
+      GM_registerMenuCommand('暂停 / 开启皮肤', () => {
+        updatePrefs({ enabled: !prefs.enabled });
+      });
+
+      GM_registerMenuCommand('导出跑团面板变色诊断日志', runThemeBridgeDiagnostic);
+      GM_registerMenuCommand('诊断顶层与悬浮钮状态', runDiagnostic);
+    } else {
+      tryRegisterComposerMenu();
+      const poll = setInterval(() => {
+        tryRegisterComposerMenu();
+        if (composerMenuRegistered) clearInterval(poll);
+      }, 600);
+      setTimeout(() => clearInterval(poll), 15000);
+    }
+  }
+
+  if (typeof GM_addValueChangeListener === 'function') {
+    GM_addValueChangeListener(STORAGE_KEY, (_name, _oldVal, newVal) => {
+      try {
+        const latestRaw = gmGet(STORAGE_KEY, newVal);
+        const nextPrefs = normalizePrefs(latestRaw);
+        const changed = !prefsEqual(prefs, nextPrefs);
+        prefs = nextPrefs;
+        lastAppliedSyncTs = Date.now();
+        if (changed || IS_MCP_APP_FRAME || !document.getElementById(STYLE_ID)) {
+          applyTheme();
+        }
+      } catch { /* ignore */ }
+    });
+
+    GM_addValueChangeListener(BG_IMAGE_KEY, (_name, _oldVal, newVal) => {
+      const next = newVal || '';
+      if (next !== customBg) {
+        customBg = next;
+        lastAppliedSyncTs = Date.now();
+        applyTheme();
+      }
+    });
+
+    GM_addValueChangeListener(HEADER_IMAGE_KEY, (_name, _oldVal, newVal) => {
+      const next = newVal || '';
+      if (next !== customHeader) {
+        customHeader = next;
+        lastAppliedSyncTs = Date.now();
+        applyTheme();
+      }
+    });
+
+    GM_addValueChangeListener(PAPERBOOK_BG_KEY, (_name, _oldVal, newVal) => {
+      const next = newVal || '';
+      if (next !== paperbookBg) {
+        paperbookBg = next;
+        if (prefs.theme === 'paperbook') applyTheme();
+      }
+    });
+
+    GM_addValueChangeListener(DIAG_REQ_KEY, (_name, _oldVal, newVal) => {
+      if (IS_TOP || !newVal) return;
+      try {
+        const parsed = typeof newVal === 'string' ? JSON.parse(newVal) : newVal;
+        if (parsed && parsed.reqId) {
+          reportSubframeDiag(parsed.reqId, null);
+        }
+      } catch { /* ignore */ }
+    });
+  }
+
+  applyTheme();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', keepStyleOnTop, { once: true });
+  } else {
+    keepStyleOnTop();
+  }
+  window.addEventListener('load', () => {
+    applyTheme();
+    if (IS_MCP_APP_FRAME) {
+      setTimeout(pushThemeIntoCurrentMcpFrame, 200);
+      return;
+    }
+    startDialogueObserver();
+    startIframeThemeObserver();
+    startQrDockObserver();
+    setTimeout(() => {
+      renderBgLayer();
+      startIframeThemeObserver();
+      if (!IS_TOP) refreshDialogueHighlights();
+      if (IS_TOP) renderSwitcherUI();
+    }, 800);
+  }, { once: true });
+
+  // 切标签页 / 切对话 / 手机切后台回来时自动重新拉齐最新配置并锁色，防切页回退变黑或卡旧色
+  const onPageWake = () => {
+    if (document.hidden) return;
+    syncPrefsFromStorage();
+    applyTheme();
+    if (IS_MCP_APP_FRAME) {
+      setTimeout(() => {
+        syncPrefsFromStorage();
+        pushThemeIntoCurrentMcpFrame();
+      }, 150);
+    } else {
+      setTimeout(() => {
+        if (syncPrefsFromStorage()) applyTheme();
+      }, 220);
+    }
+  };
+  document.addEventListener('visibilitychange', onPageWake);
+  window.addEventListener('pageshow', onPageWake);
+  window.addEventListener('focus', onPageWake);
+  window.addEventListener('popstate', onPageWake);
+  if (!IS_MCP_APP_FRAME) registerMenus();
+})();

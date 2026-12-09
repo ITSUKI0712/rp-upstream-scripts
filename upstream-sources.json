@@ -1,0 +1,38 @@
+{
+  "repo": "ITSUKI0712/rp-upstream-scripts",
+  "syncedAt": "2026-12-09T05:49:29.414Z",
+  "scripts": [
+    {
+      "name": "oat-cream.user.js",
+      "gistId": "57d299c690dca93dd410b5dc75b1fe60",
+      "gistUrl": "https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60",
+      "version": "0.8.5",
+      "syncedAt": "2026-12-09T05:49:29.414Z",
+      "sha256": "302d3d8a265524c5154d5a4e22749d7e00e9202f231e50f33f64e4c0ec20ef14"
+    },
+    {
+      "name": "igs-stage-mobile.user.js",
+      "gistId": "013b0b4997ed3d6647ff93d4e54f27dc",
+      "gistUrl": "https://gist.github.com/Anyno001/013b0b4997ed3d6647ff93d4e54f27dc",
+      "version": "2.1.0",
+      "syncedAt": "2026-12-09T05:49:29.414Z",
+      "sha256": "b433132a02507a102009dd3b76d56dcbde80ec1d8c667be34dd468ccd93cf0dd"
+    },
+    {
+      "name": "agy-word-rewrite.user.js",
+      "gistId": "e064d0d5bdc2fe11620940bc1f46d082",
+      "gistUrl": "https://gist.github.com/Anyno001/e064d0d5bdc2fe11620940bc1f46d082",
+      "version": "1.2.4",
+      "syncedAt": "2026-12-09T05:49:29.414Z",
+      "sha256": "b9037a6772134b4b9b6626e5ab321c7e5ecef20a8dae7432c197e098272f91da"
+    },
+    {
+      "name": "agy-auto-compact.user.js",
+      "gistId": "712983709d1c630709f0e0aed0dce505",
+      "gistUrl": "https://gist.github.com/Anyno001/712983709d1c630709f0e0aed0dce505",
+      "version": "1.0.4",
+      "syncedAt": "2026-12-09T05:49:29.414Z",
+      "sha256": "ba074cfd6b054826349e456af0529cff3ac4aa48f6814b2031bb9028df746843"
+    }
+  ]
+}
