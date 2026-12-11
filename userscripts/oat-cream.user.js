@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Oat Cream Reader (燕麦鼠尾草阅读样式)
 // @namespace    https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60
-// @version      0.9.8.1
-// @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 羊皮手记 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑丝绒九套主题，支持 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、对话正文自定义字号、弹窗底色保护、台词高亮与 MCP 跑团面板联动
+// @version      0.9.8.2
+// @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 羊皮手记 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑丝绒九套主题，支持 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、字号全局/仅对话切换、弹窗底色保护、台词高亮与 MCP 跑团面板联动
 // @author       Custom Cream UI
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
 // @downloadURL  https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
@@ -420,6 +420,7 @@
     dialogueHighlight: 'theme', // 'off' | 'theme' (随主题) | 'cinnabar' (统一朱赭)
     paragraphIndent: false,     // 全局正文首行缩进 2em（全部皮肤通用）
     fontSize: 12.5,
+    fontScope: 'global',        // 'global' (全局) | 'chat' (仅对话)
     fontWeight: 400,            // 字重（300 细 / 400 标准 / 500 中等 / 600 偏粗）
     lineHeight: 1.78,           // 行距（1.65 / 1.78 / 1.92 / 2.08）
     paragraphGap: 0.75,         // 段距 em（0.45 / 0.75 / 1.05 / 1.4）
@@ -467,6 +468,7 @@
       if (!['composer', 'fab'].includes(merged.dockMode)) merged.dockMode = 'composer';
       if (typeof merged.fontSize !== 'number' || !Number.isFinite(merged.fontSize)) merged.fontSize = DEFAULT_PREFS.fontSize;
       merged.fontSize = Math.round(Math.max(9, Math.min(32, merged.fontSize)) * 10) / 10;
+      if (!['global', 'chat'].includes(merged.fontScope)) merged.fontScope = DEFAULT_PREFS.fontScope;
       if (typeof merged.fontWeight !== 'number' || !Number.isFinite(merged.fontWeight) || merged.fontWeight < 100 || merged.fontWeight > 900) merged.fontWeight = DEFAULT_PREFS.fontWeight;
       if (typeof merged.lineHeight !== 'number' || !Number.isFinite(merged.lineHeight)) merged.lineHeight = DEFAULT_PREFS.lineHeight;
       if (typeof merged.paragraphGap !== 'number' || !Number.isFinite(merged.paragraphGap)) merged.paragraphGap = DEFAULT_PREFS.paragraphGap;
@@ -625,6 +627,7 @@
     const effectiveBgUrl = hasBgImg ? customBg : (isPaperbook ? (paperbookBg || PAPERBOOK_BG_URL) : '');
     const hasHeaderImg = !!customHeader;
     const veilAlpha = VEIL_MAP[p.veilLevel] || 0.78;
+    const isChatFontOnly = p.fontScope === 'chat';
     const dlg = resolveDialoguePalette(t, p.dialogueHighlight);
     const dlgWeightShadow = isDark ? '0 0 0.3px currentColor' : '0 0 0.35px currentColor';
 
@@ -1468,12 +1471,23 @@
 
         --ga-font-family: var(--cream-font-family) !important;
         --ga-font-family-brand: var(--cream-font-family) !important;
+        ${isChatFontOnly ? '' : `
+        --ga-font-size-base: ${p.fontSize}px !important;
+        --ga-font-size-sm: ${Math.max(10.5, p.fontSize - 1)}px !important;
+        --ga-font-size-xs: ${Math.max(10, p.fontSize - 2)}px !important;
+        `}
       }
 
       html, body, ga-root, .app-container, .iframe-panel, .skip-to-content-link, iframe {
         background-color: var(--cream-canvas) !important;
         color: var(--cream-text) !important;
         font-family: var(--cream-font-family) !important;
+        ${isChatFontOnly ? '' : `
+        font-size: var(--cream-font-size) !important;
+        font-weight: var(--cream-font-weight) !important;
+        line-height: var(--cream-line-height) !important;
+        letter-spacing: 0.02em !important;
+        `}
         -webkit-font-smoothing: antialiased !important;
         transition: background-color 0.22s ease, color 0.22s ease;
       }
@@ -1557,7 +1571,8 @@
       }
       ` : ''}
 
-      /* 对话正文排版（仅作用于对话正文与用户消息，不影响侧边栏及外壳 UI） */
+      ${isChatFontOnly ? `
+      /* 对话正文排版（仅作用于对话正文与用户消息，隔离侧边栏及外壳 UI） */
       :is([data-markdown-root], .prose, [class*="markdown" i], [data-testid="planner-response-text"], [data-testid="user-message-content"]),
       :is([data-markdown-root], .prose, [class*="markdown" i], [data-testid="agent-response"], [data-testid="planner-response-text"]) :is(p, li, blockquote, td, th, dd, dt, .whitespace-pre-wrap),
       [data-testid="user-message-content"] :is(p, div, span, .whitespace-pre-wrap):not(button):not([role="button"]) {
@@ -1567,6 +1582,15 @@
         letter-spacing: 0.02em !important;
         color: var(--cream-text) !important;
       }
+      ` : `
+      /* 全局排版与 Markdown（字重 / 行距 / 段距全皮肤统一受控） */
+      p, li, blockquote, td, th, dd, dt, .prose, [class*="markdown" i] {
+        font-size: var(--cream-font-size) !important;
+        font-weight: var(--cream-font-weight) !important;
+        line-height: var(--cream-line-height) !important;
+        color: var(--cream-text) !important;
+      }
+      `}
 
       [data-markdown-root] p,
       .prose p,
@@ -1589,9 +1613,15 @@
         font-weight: var(--cream-strong-weight) !important;
       }
 
+      ${isChatFontOnly ? `
       :is([data-markdown-root], .prose, [class*="markdown" i], [data-testid="agent-response"], [data-testid="planner-response-text"]) h1 { font-size: calc(var(--cream-font-size) + 4px) !important; font-weight: var(--cream-strong-weight) !important; color: var(--cream-strong) !important; line-height: 1.4 !important; }
       :is([data-markdown-root], .prose, [class*="markdown" i], [data-testid="agent-response"], [data-testid="planner-response-text"]) h2 { font-size: calc(var(--cream-font-size) + 2.5px) !important; font-weight: var(--cream-strong-weight) !important; color: var(--cream-strong) !important; line-height: 1.45 !important; }
       :is([data-markdown-root], .prose, [class*="markdown" i], [data-testid="agent-response"], [data-testid="planner-response-text"]) :is(h3, h4) { font-size: calc(var(--cream-font-size) + 1px) !important; font-weight: var(--cream-strong-weight) !important; color: var(--cream-strong) !important; line-height: 1.5 !important; }
+      ` : `
+      h1 { font-size: calc(var(--cream-font-size) + 3px) !important; font-weight: var(--cream-strong-weight) !important; color: var(--cream-strong) !important; }
+      h2 { font-size: calc(var(--cream-font-size) + 2px) !important; font-weight: var(--cream-strong-weight) !important; color: var(--cream-strong) !important; }
+      h3, h4 { font-size: calc(var(--cream-font-size) + 0.5px) !important; font-weight: var(--cream-strong-weight) !important; color: var(--cream-strong) !important; }
+      `}
 
       blockquote {
         border-left: 2px solid var(--cream-accent) !important;
@@ -1603,10 +1633,15 @@
       code {
         background: var(--cream-code-bg) !important;
         color: var(--cream-text) !important;
-        font-size: calc(var(--cream-font-size) - 1.5px) !important;
+        ${isChatFontOnly ? '' : 'font-size: calc(var(--cream-font-size) - 1.5px) !important;'}
         padding: 1px 5px !important;
         border-radius: 5px !important;
       }
+      ${isChatFontOnly ? `
+      :is([data-markdown-root], .prose, [class*="markdown" i], [data-testid="agent-response"], [data-testid="planner-response-text"]) code {
+        font-size: max(12px, calc(var(--cream-font-size) - 1.5px)) !important;
+      }
+      ` : ''}
 
       pre {
         background: ${hasBgImg ? `rgba(${t.canvasRgb}, 0.82)` : 'var(--cream-pre-bg)'} !important;
@@ -1635,10 +1670,11 @@
         padding: 2px 0 2px 10px !important;
         margin: 5px 0 !important;
         box-shadow: none !important;
-        font-size: clamp(11.5px, calc(var(--cream-font-size) - 2px), 13.5px) !important;
+        font-size: ${isChatFontOnly ? 'clamp(11.5px, calc(var(--cream-font-size) - 2px), 13.5px)' : 'calc(var(--cream-font-size) - 1px)'} !important;
         color: var(--cream-text-sub) !important;
       }
 
+      ${isChatFontOnly ? `
       /* 侧边栏、顶栏、导航、弹窗、菜单字号隔离保护 */
       :is(aside, nav, header, [role="banner"], [role="complementary"], [role="navigation"], [role="menu"], [role="listbox"], [role="dialog"], [data-slot="sidebar"], [data-testid="sidebar"], [class*="sidebar" i], .mat-drawer, .mat-sidenav) :is([data-markdown-root], .prose, [class*="markdown" i], [data-testid="planner-response-text"], [data-testid="user-message-content"], p, li, blockquote, h1, h2, h3, h4, code) {
         font-size: revert !important;
@@ -1646,6 +1682,7 @@
         font-weight: revert !important;
         letter-spacing: revert !important;
       }
+      ` : ''}
 
       /* 用量、额度、上下文与缓存保留 */
       [class*="usage" i], [class*="quota" i], [class*="token" i],
@@ -4181,6 +4218,17 @@
         sizeCustomRow
       ]);
 
+      const fontScopeSeg = makeEl('div', `display:grid !important;grid-template-columns:1fr 1fr !important;gap:3px !important;background:${t.sidebarMuted} !important;padding:2px !important;border-radius:8px !important;`, null, [
+        ['global', '全局'],
+        ['chat', '仅对话']
+      ].map(([key, label]) =>
+        makeEl('button', segBtnStyle((prefs.fontScope || 'global') === key), {
+          type: 'button',
+          text: label,
+          onclick: () => updatePrefs({ fontScope: key })
+        })
+      ));
+
       const fontWeightRow = makeEl('div', 'display:grid !important;grid-template-columns:repeat(4,1fr) !important;gap:3px !important;background:transparent !important;', null,
         [
           [300, '细'],
@@ -4356,6 +4404,8 @@
           makeEl('span', 'background:transparent !important;', { text: `${prefs.fontSize}px` })
         ]),
         sizeRow,
+        makeEl('div', secLabelStyle, null, [makeEl('span', 'background:transparent !important;', { text: '字号范围' })]),
+        fontScopeSeg,
         makeEl('div', secLabelStyle, null, [
           makeEl('span', 'background:transparent !important;', { text: '字重' }),
           makeEl('span', 'background:transparent !important;', { text: String(prefs.fontWeight || 400) })
