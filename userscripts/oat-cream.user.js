@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Oat Cream Reader (燕麦鼠尾草阅读样式)
 // @namespace    https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60
-// @version      0.8.6.2
-// @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 羊皮手记 / 烛火酒馆六套主题，支持 IGS 短信气泡皮肤（一段一气泡自动连续弹出+音效）、酒馆 QR 风输入框统一工具栏（整合皮肤/IGS/天音小手机/自动总结流光提醒）、实体纸书排版、对话正文自定义输入字号、台词高亮与 MCP 跑团面板联动
+// @version      0.9.8.1
+// @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 羊皮手记 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑丝绒九套主题，支持 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、对话正文自定义字号、弹窗底色保护、台词高亮与 MCP 跑团面板联动
 // @author       Custom Cream UI
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
 // @downloadURL  https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
@@ -27,7 +27,7 @@
 
   const IS_TOP = window.top === window.self;
   const IS_MCP_APP_FRAME = /\.scf\.usercontent\.goog$/i.test(location.host || '');
-  const SCRIPT_VERSION = '0.8.6.1';
+  const SCRIPT_VERSION = '0.9.3';
   const QR_DOCK_ID = 'agy-cream-qr-dock';
   const FRAME_ID = IS_TOP ? 'top' : `sub_${Math.random().toString(36).slice(2, 7)}`;
   const PAGE_WIN = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
@@ -286,18 +286,128 @@
       stripes: false,
       lace: false,
       trpgDecor: 'tavern'
+    },
+    raccoon: {
+      id: 'raccoon',
+      name: '小浣熊',
+      iconType: 'raccoon',
+      mode: 'light',
+      swatch: '#E5E7EC',
+      dot: '#7B5EA7',
+      canvas: '#F3F4F6',
+      canvasRgb: '243, 244, 246',
+      sidebar: '#E8EAEE',
+      popover: '#FAFAFB',
+      preBg: '#E6E8ED',
+      oat: '#E1E4EA',
+      oatDeep: '#DCE0E6',
+      inputMatte: 'rgba(227, 230, 236, 0.72)',
+      inputMatteFocus: 'rgba(237, 239, 244, 0.92)',
+      codeBg: 'rgba(123, 94, 167, 0.09)',
+      text: '#2B2F36',
+      strong: '#171A1F',
+      textSub: '#6B7280',
+      textMuted: '#9CA3AF',
+      accent: '#2D3138',
+      accentText: '#F8FAFC',
+      accentSoft: 'rgba(123, 94, 167, 0.14)',
+      sidebarSec: 'rgba(45, 49, 56, 0.065)',
+      sidebarMuted: 'rgba(45, 49, 56, 0.035)',
+      hairline: 'rgba(45, 49, 56, 0.05)',
+      hairlineStrong: 'rgba(123, 94, 167, 0.16)',
+      scrim: 'rgba(23, 26, 31, 0.24)',
+      grainOpacity: '0.022',
+      panelBg: 'rgba(250, 250, 251, 0.96)',
+      panelShadow: '0 10px 28px rgba(23, 26, 31, 0.12)',
+      dialogue: '#7B5EA7',
+      dialogueQuote: 'rgba(123, 94, 167, 0.58)',
+      dialogueAlt: '#388777',
+      dialogueAltQuote: 'rgba(56, 135, 119, 0.56)',
+      stripes: false,
+      lace: 'raccoon',
+      trpgDecor: ''
+    },
+    grapefruit: {
+      id: 'grapefruit',
+      name: '西柚气泡',
+      iconType: 'citrus',
+      mode: 'light',
+      swatch: '#F3FAFD',
+      dot: '#F45D3A',
+      canvas: '#FAFDFE',
+      canvasRgb: '250, 253, 254',
+      sidebar: '#F1F7FA',
+      popover: '#FCFEFF',
+      preBg: '#EDF4F8',
+      oat: '#FFF0E6',
+      oatDeep: '#FFE2D0',
+      inputMatte: 'rgba(235, 245, 250, 0.76)',
+      inputMatteFocus: 'rgba(244, 250, 253, 0.94)',
+      codeBg: 'rgba(244, 93, 58, 0.09)',
+      text: '#2D3439',
+      strong: '#1B2226',
+      textSub: '#6E7C85',
+      textMuted: '#98A6AF',
+      accent: '#F45D3A',
+      accentText: '#FFFFFF',
+      accentSoft: 'rgba(244, 93, 58, 0.14)',
+      sidebarSec: 'rgba(37, 143, 179, 0.09)',
+      sidebarMuted: 'rgba(37, 143, 179, 0.045)',
+      hairline: 'rgba(37, 143, 179, 0.09)',
+      hairlineStrong: 'rgba(244, 93, 58, 0.22)',
+      scrim: 'rgba(27, 34, 38, 0.22)',
+      grainOpacity: '0.016',
+      panelBg: 'rgba(252, 254, 255, 0.96)',
+      panelShadow: '0 10px 28px rgba(37, 143, 179, 0.12)',
+      dialogue: '#EE5A36',
+      dialogueQuote: 'rgba(238, 90, 54, 0.58)',
+      dialogueAlt: '#258FB3',
+      dialogueAltQuote: 'rgba(37, 143, 179, 0.56)',
+      stripes: false,
+      lace: false,
+      trpgDecor: ''
+    },
+    velvet: {
+      id: 'velvet',
+      name: '黑丝绒',
+      iconType: 'velvet',
+      mode: 'dark',
+      swatch: '#151319',
+      dot: '#C94A6A',
+      canvas: '#141218',
+      canvasRgb: '20, 18, 24',
+      sidebar: '#100E13',
+      popover: '#1D1A22',
+      preBg: '#19161E',
+      oat: '#201C26',
+      oatDeep: '#2A2532',
+      inputMatte: 'rgba(34, 29, 41, 0.82)',
+      inputMatteFocus: 'rgba(44, 38, 52, 0.94)',
+      codeBg: 'rgba(201, 74, 106, 0.13)',
+      text: '#E4DFEA',
+      strong: '#F4F0F8',
+      textSub: '#988FA3',
+      textMuted: '#6D6478',
+      accent: '#C94A6A',
+      accentText: '#FFF8FA',
+      accentSoft: 'rgba(201, 74, 106, 0.20)',
+      sidebarSec: 'rgba(201, 74, 106, 0.11)',
+      sidebarMuted: 'rgba(201, 74, 106, 0.055)',
+      hairline: 'rgba(228, 223, 234, 0.10)',
+      hairlineStrong: 'rgba(201, 74, 106, 0.28)',
+      scrim: 'rgba(6, 5, 8, 0.62)',
+      grainOpacity: '0.025',
+      panelBg: 'rgba(27, 24, 32, 0.96)',
+      panelShadow: '0 12px 32px rgba(0, 0, 0, 0.54)',
+      dialogue: '#EB7592',
+      dialogueQuote: 'rgba(235, 117, 146, 0.60)',
+      dialogueAlt: '#B69CE2',
+      dialogueAltQuote: 'rgba(182, 156, 226, 0.58)',
+      stripes: false,
+      lace: false,
+      trpgDecor: ''
     }
   };
-
-  const FONT_SIZE_MIN = 10;
-  const FONT_SIZE_MAX = 36;
-  const FONT_SIZE_PRESETS = [14, 16, 18, 20];
-
-  function clampFontSize(val, fallback) {
-    const num = typeof val === 'string' ? parseFloat(val.trim()) : val;
-    if (typeof num !== 'number' || !Number.isFinite(num)) return fallback;
-    return Math.round(Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, num)) * 10) / 10;
-  }
 
   const DEFAULT_PREFS = {
     enabled: true,
@@ -305,10 +415,11 @@
     smsBubble: false,           // IGS 短信气泡皮肤（复用当前已有配色，一段话一个气泡自动逐条弹出）
     smsSfx: 'cute',             // 'cute' | 'water' | 'soft' | 'chime' | 'tap' | 'off'
     smsSpeed: 'medium',         // 'fast' | 'medium' | 'slow'
+    smsRadius: 18,              // 短信气泡圆角大小 px（8 / 14 / 18 / 24）
     composerStyle: 'matte',     // 'matte' (柔雾融纸) | 'stationery' (信纸细底线)
     dialogueHighlight: 'theme', // 'off' | 'theme' (随主题) | 'cinnabar' (统一朱赭)
     paragraphIndent: false,     // 全局正文首行缩进 2em（全部皮肤通用）
-    fontSize: 15,
+    fontSize: 12.5,
     fontWeight: 400,            // 字重（300 细 / 400 标准 / 500 中等 / 600 偏粗）
     lineHeight: 1.78,           // 行距（1.65 / 1.78 / 1.92 / 2.08）
     paragraphGap: 0.75,         // 段距 em（0.45 / 0.75 / 1.05 / 1.4）
@@ -349,10 +460,13 @@
       merged.smsBubble = !!merged.smsBubble;
       if (!['cute', 'water', 'soft', 'chime', 'tap', 'off'].includes(merged.smsSfx)) merged.smsSfx = 'cute';
       if (!['fast', 'medium', 'slow'].includes(merged.smsSpeed)) merged.smsSpeed = 'medium';
+      if (typeof merged.smsRadius !== 'number' || !Number.isFinite(merged.smsRadius)) merged.smsRadius = DEFAULT_PREFS.smsRadius;
+      merged.smsRadius = Math.round(Math.max(0, Math.min(32, merged.smsRadius)));
       if (!VEIL_MAP[merged.veilLevel]) merged.veilLevel = 'mid';
       if (!['off', 'theme', 'cinnabar'].includes(merged.dialogueHighlight)) merged.dialogueHighlight = 'theme';
       if (!['composer', 'fab'].includes(merged.dockMode)) merged.dockMode = 'composer';
-      merged.fontSize = clampFontSize(merged.fontSize, DEFAULT_PREFS.fontSize);
+      if (typeof merged.fontSize !== 'number' || !Number.isFinite(merged.fontSize)) merged.fontSize = DEFAULT_PREFS.fontSize;
+      merged.fontSize = Math.round(Math.max(9, Math.min(32, merged.fontSize)) * 10) / 10;
       if (typeof merged.fontWeight !== 'number' || !Number.isFinite(merged.fontWeight) || merged.fontWeight < 100 || merged.fontWeight > 900) merged.fontWeight = DEFAULT_PREFS.fontWeight;
       if (typeof merged.lineHeight !== 'number' || !Number.isFinite(merged.lineHeight)) merged.lineHeight = DEFAULT_PREFS.lineHeight;
       if (typeof merged.paragraphGap !== 'number' || !Number.isFinite(merged.paragraphGap)) merged.paragraphGap = DEFAULT_PREFS.paragraphGap;
@@ -473,6 +587,7 @@
 
   // 少女乌托邦淡蓝蕾丝花边 & 羊皮手记古典卷轴细纹 SVG DataURL（纯几何矢量，零外链）
   const UTOPIA_LACE_SVG = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='9' viewBox='0 0 36 9'%3E%3Cpath d='M0 0 Q9 8.5 18 0 Q27 8.5 36 0' fill='none' stroke='%2384A9DC' stroke-opacity='0.34' stroke-width='1.1'/%3E%3Ccircle cx='9' cy='4.2' r='1.1' fill='%23E7B8C8' fill-opacity='0.55'/%3E%3Ccircle cx='27' cy='4.2' r='1.1' fill='%23A8C3EC' fill-opacity='0.55'/%3E%3C/svg%3E\")";
+  const RACCOON_LACE_SVG = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='11' viewBox='0 0 44 11'%3E%3Cpath d='M0 0 Q11 9.5 22 0 Q33 9.5 44 0' fill='none' stroke='%232D3138' stroke-opacity='0.24' stroke-width='1.1'/%3E%3Ccircle cx='11' cy='5.6' r='1.15' fill='%232D3138' fill-opacity='0.38'/%3E%3Ccircle cx='9.3' cy='3.6' r='0.55' fill='%232D3138' fill-opacity='0.38'/%3E%3Ccircle cx='11' cy='3.1' r='0.55' fill='%232D3138' fill-opacity='0.38'/%3E%3Ccircle cx='12.7' cy='3.6' r='0.55' fill='%232D3138' fill-opacity='0.38'/%3E%3Ccircle cx='33' cy='4.4' r='1.05' fill='%237B5EA7' fill-opacity='0.52'/%3E%3Ccircle cx='31.6' cy='5.6' r='0.85' fill='%237B5EA7' fill-opacity='0.44'/%3E%3Ccircle cx='34.4' cy='5.6' r='0.85' fill='%237B5EA7' fill-opacity='0.44'/%3E%3C/svg%3E\")";
   const PARCHMENT_FILIGREE_SVG = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='8' viewBox='0 0 48 8'%3E%3Cpath d='M0 4 H18 M30 4 H48' stroke='%239E7C4E' stroke-opacity='0.30' stroke-width='0.9'/%3E%3Cpath d='M24 1.3 L27.3 4 L24 6.7 L20.7 4 Z' fill='none' stroke='%239E7C4E' stroke-opacity='0.46' stroke-width='0.9'/%3E%3Ccircle cx='24' cy='4' r='0.95' fill='%239E4735' fill-opacity='0.55'/%3E%3C/svg%3E\")";
 
   function resolveDialoguePalette(t, mode) {
@@ -651,6 +766,7 @@
       `
       : '';
 
+    const laceSvg = t.lace === 'raccoon' ? RACCOON_LACE_SVG : UTOPIA_LACE_SVG;
     const laceBorderCSS = t.lace
       ? `
         .app-container header::after,
@@ -661,10 +777,10 @@
           top: ${IS_TOP ? '48px' : '0px'};
           left: 0;
           right: 0;
-          height: 9px;
+          height: ${t.lace === 'raccoon' ? '11px' : '9px'};
           pointer-events: none;
           z-index: 99980;
-          background-image: ${UTOPIA_LACE_SVG};
+          background-image: ${laceSvg};
           background-repeat: repeat-x;
           background-position: top center;
           opacity: 0.9;
@@ -836,6 +952,8 @@
     const smsUserShadow = isDark
       ? '0 3px 12px rgba(0, 0, 0, 0.24)'
       : '0 2px 8px rgba(0, 0, 0, 0.045)';
+    const smsRad = typeof p.smsRadius === 'number' && Number.isFinite(p.smsRadius) ? p.smsRadius : 18;
+    const smsTip = smsRad <= 4 ? 0 : (smsRad <= 10 ? 2 : 3);
 
     const smsBubbleCSS = (!IS_TOP && p.smsBubble)
       ? `
@@ -860,13 +978,38 @@
           }
         }
 
-        /* AI 正文：一段话一个气泡（无描边，复用当前主题色板） */
+        /* AI 正文：一段话 / 一条列表 / 一段引用 / 一个标题各自独立成气泡（完整兼容 Markdown，无描边，复用当前主题色板） */
         [data-markdown-root] > p,
         .prose > p,
         [class*="markdown" i] > p,
-        [data-markdown-root] p[data-agy-sms],
-        .prose p[data-agy-sms],
-        [class*="markdown" i] p[data-agy-sms] {
+        [data-markdown-root] > blockquote,
+        .prose > blockquote,
+        [class*="markdown" i] > blockquote,
+        [data-markdown-root] > h1,
+        [data-markdown-root] > h2,
+        [data-markdown-root] > h3,
+        [data-markdown-root] > h4,
+        [data-markdown-root] > h5,
+        [data-markdown-root] > h6,
+        .prose > h1,
+        .prose > h2,
+        .prose > h3,
+        .prose > h4,
+        .prose > h5,
+        .prose > h6,
+        [class*="markdown" i] > h1,
+        [class*="markdown" i] > h2,
+        [class*="markdown" i] > h3,
+        [class*="markdown" i] > h4,
+        [class*="markdown" i] > h5,
+        [class*="markdown" i] > h6,
+        [data-markdown-root] > ol > li,
+        [data-markdown-root] > ul > li,
+        .prose > ol > li,
+        .prose > ul > li,
+        [class*="markdown" i] > ol > li,
+        [class*="markdown" i] > ul > li,
+        [data-agy-sms-bubble="1"] {
           display: block !important;
           width: fit-content !important;
           max-width: min(92%, 620px) !important;
@@ -876,7 +1019,15 @@
           margin-bottom: 8px !important;
           margin-right: auto !important;
           border: none !important;
-          border-radius: 18px !important;
+          border-radius: ${smsTip}px ${smsRad}px ${smsRad}px ${smsRad}px !important;
+          border-top-left-radius: ${smsTip}px !important;
+          border-top-right-radius: ${smsRad}px !important;
+          border-bottom-right-radius: ${smsRad}px !important;
+          border-bottom-left-radius: ${smsRad}px !important;
+          border-start-start-radius: ${smsTip}px !important;
+          border-start-end-radius: ${smsRad}px !important;
+          border-end-end-radius: ${smsRad}px !important;
+          border-end-start-radius: ${smsRad}px !important;
           background-color: ${smsAiBubbleBg} !important;
           ${hasEffectiveBg ? 'backdrop-filter: blur(8px) !important; -webkit-backdrop-filter: blur(8px) !important;' : ''}
           color: var(--cream-text) !important;
@@ -887,20 +1038,128 @@
           transform-origin: left bottom !important;
         }
 
-        /* 组头第一个气泡保留 IGS 短信风左上微尖角 */
-        [data-markdown-root] > p:first-of-type,
-        .prose > p:first-of-type,
-        [class*="markdown" i] > p:first-of-type,
-        p[data-agy-sms-first="1"] {
-          border-top-left-radius: 5px !important;
+        /* 顶层有序/无序列表容器去缩进，让每条列表气泡与正文气泡左侧齐平 */
+        [data-markdown-root] > ol,
+        [data-markdown-root] > ul,
+        .prose > ol,
+        .prose > ul,
+        [class*="markdown" i] > ol,
+        [class*="markdown" i] > ul {
+          padding-left: 0 !important;
+          margin-top: 0 !important;
+          margin-bottom: 8px !important;
+          list-style-position: inside !important;
+        }
+        [data-markdown-root] > ol > li,
+        [data-markdown-root] > ul > li,
+        .prose > ol > li,
+        .prose > ul > li,
+        [class*="markdown" i] > ol > li,
+        [class*="markdown" i] > ul > li,
+        li[data-agy-sms-bubble="1"] {
+          display: list-item !important;
+          list-style-position: inside !important;
+        }
+        /* 避免列表项内首段 <p> 把序号 1. / • 挤成单独一行 */
+        li[data-agy-sms-bubble="1"] > p:first-child,
+        [data-markdown-root] > ol > li > p:first-child,
+        [data-markdown-root] > ul > li > p:first-child,
+        .prose > ol > li > p:first-child,
+        .prose > ul > li > p:first-child,
+        [class*="markdown" i] > ol > li > p:first-child,
+        [class*="markdown" i] > ul > li > p:first-child {
+          display: inline !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          background: transparent !important;
+          box-shadow: none !important;
+        }
+        li[data-agy-sms-bubble="1"] > p:not(:first-child),
+        [data-markdown-root] > ol > li > p:not(:first-child),
+        [data-markdown-root] > ul > li > p:not(:first-child),
+        .prose > ol > li > p:not(:first-child),
+        .prose > ul > li > p:not(:first-child),
+        [class*="markdown" i] > ol > li > p:not(:first-child),
+        [class*="markdown" i] > ul > li > p:not(:first-child) {
+          display: block !important;
+          margin: 6px 0 0 0 !important;
+          padding: 0 !important;
+          background: transparent !important;
+          box-shadow: none !important;
+        }
+        /* 列表气泡内部嵌套子列表保持干净缩进，不套娃成二次气泡 */
+        li[data-agy-sms-bubble="1"] ul,
+        li[data-agy-sms-bubble="1"] ol,
+        [data-markdown-root] > ol > li ul,
+        [data-markdown-root] > ul > li ul,
+        [data-markdown-root] > ol > li ol,
+        [data-markdown-root] > ul > li ol,
+        .prose > ol > li ul,
+        .prose > ul > li ul,
+        [class*="markdown" i] > ol > li ul,
+        [class*="markdown" i] > ul > li ul {
+          margin: 6px 0 0 0 !important;
+          padding-left: 1.3em !important;
+          list-style-position: outside !important;
+        }
+        li[data-agy-sms-bubble="1"] li,
+        [data-markdown-root] > ol > li li,
+        [data-markdown-root] > ul > li li,
+        .prose > ol > li li,
+        .prose > ul > li li,
+        [class*="markdown" i] > ol > li li,
+        [class*="markdown" i] > ul > li li {
+          display: list-item !important;
+          width: auto !important;
+          max-width: none !important;
+          padding: 0 !important;
+          margin: 3px 0 !important;
+          border-radius: 0 !important;
+          background: transparent !important;
+          box-shadow: none !important;
+          backdrop-filter: none !important;
+          -webkit-backdrop-filter: none !important;
+        }
+        /* 引用块气泡保持微左强调条但无外描边 */
+        blockquote[data-agy-sms-bubble="1"],
+        [data-markdown-root] > blockquote,
+        .prose > blockquote,
+        [class*="markdown" i] > blockquote {
+          border-left: 3px solid var(--cream-accent) !important;
+          padding: 9px 14px 9px 12px !important;
+        }
+        /* 表格 / 代码块在气泡流里按顺序弹入，保留自身卡片排版 */
+        table[data-agy-sms-bubble="1"] {
+          display: table !important;
+          max-width: 100% !important;
+          overflow-x: auto !important;
+        }
+        pre[data-agy-sms-bubble="1"] {
+          display: block !important;
+          width: auto !important;
+          max-width: 100% !important;
+          background-color: ${hasBgImg ? `rgba(${t.canvasRgb}, 0.84)` : 'var(--cream-pre-bg)'} !important;
+          border: none !important;
+          border-radius: 14px !important;
         }
 
-        /* 严格排除引用 / 列表 / 表格 / 思考栏 / 工具调用 / 输入框内的段落 */
+        /* 左侧气泡统一左上角尖尖（排除用户消息） */
+        [data-markdown-root] > :first-child:is(p, blockquote, h1, h2, h3, h4, h5, h6):not([data-testid="user-message-content"]),
+        .prose > :first-child:is(p, blockquote, h1, h2, h3, h4, h5, h6):not([data-testid="user-message-content"]),
+        [class*="markdown" i] > :first-child:is(p, blockquote, h1, h2, h3, h4, h5, h6):not([data-testid="user-message-content"]),
+        [data-agy-sms-first="1"]:not([data-testid="user-message-content"]) {
+          border-top-left-radius: ${smsTip}px !important;
+          border-start-start-radius: ${smsTip}px !important;
+        }
+
+        /* 严格排除引用内段落 / 列表内段落 / 表格单元格 / 思考栏 / 工具调用 / 输入框内的元素 */
         blockquote p,
         li p,
         td p,
         th p,
         details p,
+        details li,
+        details blockquote,
         pre p,
         header p,
         nav p,
@@ -908,11 +1167,14 @@
         [role="dialog"] p,
         [role="menu"] p,
         [class*="thought" i] p,
+        [class*="thought" i] li,
         [class*="thinking" i] p,
+        [class*="thinking" i] li,
         [class*="tool-call" i] p,
+        [class*="tool-call" i] li,
         [class*="toolCall"] p,
+        [class*="toolCall"] li,
         [contenteditable="true"] p {
-          display: block !important;
           width: auto !important;
           max-width: none !important;
           padding: 0 !important;
@@ -923,22 +1185,50 @@
           box-shadow: none !important;
         }
 
-        /* 用户发出的消息：靠右短信气泡（复用当前主题强调柔底色，无描边） */
+        /* 用户发出的消息：剥离宿主自带的外层/内层底壳与裁切圆角，只保留单层靠右短信气泡（右上角尖尖，其余三角圆润，无描边） */
+        div:has(> [data-testid="user-message-content"]),
+        div:has(> div > [data-testid="user-message-content"])[class*="rounded"] {
+          background: transparent !important;
+          background-color: transparent !important;
+          border: none !important;
+          border-radius: 0 !important;
+          overflow: visible !important;
+          box-shadow: none !important;
+          padding: 0 !important;
+        }
         [data-testid="user-message-content"] {
           display: block !important;
           width: fit-content !important;
-          max-width: min(86%, 560px) !important;
+          max-width: 100% !important;
           margin-left: auto !important;
           margin-right: 0 !important;
           padding: 9px 14px !important;
           border: none !important;
-          border-radius: 18px !important;
-          border-top-right-radius: 5px !important;
+          border-radius: ${smsRad}px ${smsTip}px ${smsRad}px ${smsRad}px !important;
+          border-top-left-radius: ${smsRad}px !important;
+          border-top-right-radius: ${smsTip}px !important;
+          border-bottom-right-radius: ${smsRad}px !important;
+          border-bottom-left-radius: ${smsRad}px !important;
+          border-start-start-radius: ${smsRad}px !important;
+          border-start-end-radius: ${smsTip}px !important;
+          border-end-end-radius: ${smsRad}px !important;
+          border-end-start-radius: ${smsRad}px !important;
           background-color: ${smsUserBubbleBg} !important;
           color: var(--cream-strong) !important;
           box-shadow: ${smsUserShadow} !important;
           transform-origin: right bottom !important;
         }
+        [data-testid="user-message-content"] > div {
+          background: transparent !important;
+          background-color: transparent !important;
+          border: none !important;
+          box-shadow: none !important;
+          padding: 0 !important;
+          margin: 0 !important;
+        }
+        [data-testid="user-message-content"] [data-markdown-root] > p,
+        [data-testid="user-message-content"] .prose > p,
+        [data-testid="user-message-content"] [class*="markdown" i] > p,
         [data-testid="user-message-content"] p {
           display: block !important;
           width: auto !important;
@@ -955,7 +1245,8 @@
           margin-bottom: 0 !important;
         }
 
-        /* 自动逐条冒出动画状态机 */
+        /* 自动逐条冒出动画状态机（streaming 等待本段输出完毕，pending 等待队列节拍） */
+        [data-agy-sms="streaming"],
         [data-agy-sms="pending"] {
           display: none !important;
         }
@@ -978,8 +1269,8 @@
           gap: 5px !important;
           padding: 9px 13px !important;
           border: none !important;
-          border-radius: 16px !important;
-          border-top-left-radius: 5px !important;
+          border-radius: ${Math.min(smsRad, 18)}px !important;
+          border-top-left-radius: ${smsTip}px !important;
           background-color: ${smsAiBubbleBg} !important;
           color: var(--cream-text-sub) !important;
           box-shadow: ${smsAiShadow} !important;
@@ -1312,12 +1603,9 @@
       code {
         background: var(--cream-code-bg) !important;
         color: var(--cream-text) !important;
+        font-size: calc(var(--cream-font-size) - 1.5px) !important;
         padding: 1px 5px !important;
         border-radius: 5px !important;
-      }
-
-      :is([data-markdown-root], .prose, [class*="markdown" i], [data-testid="agent-response"], [data-testid="planner-response-text"]) code {
-        font-size: max(12px, calc(var(--cream-font-size) - 1.5px)) !important;
       }
 
       pre {
@@ -1336,7 +1624,7 @@
         color: var(--cream-accent) !important;
       }
 
-      /* 思考过程 / 工具调用保持轻折叠细注脚，不随大正文字号膨胀 */
+      /* 思考过程 / 工具调用压成轻折叠细注脚 */
       details,
       [class*="thought" i], [class*="thinking" i],
       [class*="tool-call" i], [class*="toolCall"] {
@@ -1349,11 +1637,6 @@
         box-shadow: none !important;
         font-size: clamp(11.5px, calc(var(--cream-font-size) - 2px), 13.5px) !important;
         color: var(--cream-text-sub) !important;
-      }
-
-      :is(details, [class*="thought" i], [class*="thinking" i], [class*="tool-call" i], [class*="toolCall"]) :is([data-markdown-root], .prose, [class*="markdown" i], p, li, blockquote, td, th, dd, dt, h1, h2, h3, h4, code) {
-        font-size: clamp(11.5px, calc(var(--cream-font-size) - 2px), 13.5px) !important;
-        line-height: 1.55 !important;
       }
 
       /* 侧边栏、顶栏、导航、弹窗、菜单字号隔离保护 */
@@ -1388,6 +1671,8 @@
         box-shadow: none !important;
         color: var(--cream-text) !important;
         font-family: var(--cream-font-family) !important;
+        font-size: var(--cream-font-size) !important;
+        font-weight: var(--cream-font-weight) !important;
         line-height: 1.55 !important;
         caret-color: var(--cream-accent) !important;
       }
@@ -1779,12 +2064,19 @@
   });
   const SMS_STREAK_PITCH = [1, 1.018, 1.036, 1.018, 1, 0.992];
   const SMS_ROOT_SEL = '[data-markdown-root], .prose, [class*="markdown" i]';
-  const SMS_EXCLUDED_ANCESTOR_SEL = 'blockquote, li, td, th, details, pre, header, nav, aside, [role="dialog"], [role="menu"], [class*="thought" i], [class*="thinking" i], [class*="tool-call" i], [class*="toolCall"], [contenteditable="true"], #agy-cream-switcher-host';
+  const SMS_BLOCK_TAGS = new Set(['P', 'LI', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'PRE', 'TABLE']);
+  const SMS_QUERY_SEL = [
+    ':is([data-markdown-root], .prose, [class*="markdown" i]) :is(p, li, blockquote, h1, h2, h3, h4, h5, h6, pre, table)',
+    '[data-testid="user-message-content"]'
+  ].join(', ');
+  const SMS_EXCLUDED_ANCESTOR_SEL = 'details, header, nav, aside, [role="dialog"], [role="menu"], [class*="thought" i], [class*="thinking" i], [class*="tool-call" i], [class*="toolCall"], [contenteditable="true"], #agy-cream-switcher-host';
 
   let smsAudioCtx = null;
   let smsAudioUnlockBound = false;
   let smsObserverStarted = false;
   let smsSeenEls = new WeakSet();
+  let smsStreamingMap = new Map();
+  let smsStreamTickTimer = null;
   let smsQueue = [];
   let smsPumpTimer = null;
   let smsScanTimer = null;
@@ -1816,6 +2108,8 @@
     };
     window.addEventListener('pointerdown', unlock, { passive: true, capture: true });
     window.addEventListener('keydown', unlock, { passive: true, capture: true });
+    window.addEventListener('click', unlock, { passive: true, capture: true });
+    window.addEventListener('touchstart', unlock, { passive: true, capture: true });
   }
 
   function playSmsSfx(kind, presetName, streakIdx) {
@@ -1923,22 +2217,32 @@
     if (isOwnUiNode(el)) return false;
     const isUser = el.matches && el.matches('[data-testid="user-message-content"]');
     if (!isUser) {
-      if (el.tagName !== 'P') return false;
+      if (!SMS_BLOCK_TAGS.has(el.tagName)) return false;
       if (el.closest('[data-testid="user-message-content"]')) return false;
       if (el.closest(SMS_EXCLUDED_ANCESTOR_SEL)) return false;
       if (!el.closest(SMS_ROOT_SEL)) return false;
+      // 防止嵌套元素重复套气泡（例如 li 里的 p、li 里的子 li、blockquote 里的 p、table 里的 p）
+      if (el.parentElement && el.parentElement.closest('li, blockquote, pre, table, td, th')) return false;
     }
     const text = (el.textContent || '').trim();
     if (!text && !el.querySelector('img, svg, video, audio')) return false;
     return true;
   }
 
-  function markSmsFirstInRoot(el) {
-    if (!el || el.tagName !== 'P') return;
+  function markSmsBubbleAttrs(el, isUser) {
+    if (!el || isUser) return;
+    el.setAttribute('data-agy-sms-bubble', '1');
     const root = el.closest(SMS_ROOT_SEL);
     if (!root) return;
-    const firstP = root.querySelector('p');
-    if (firstP === el) el.setAttribute('data-agy-sms-first', '1');
+    if (!root.querySelector('[data-agy-sms-first="1"]')) {
+      const blocks = root.querySelectorAll('p, li, blockquote, h1, h2, h3, h4, h5, h6, pre, table');
+      for (let i = 0; i < blocks.length; i++) {
+        if (isSmsBubbleEligible(blocks[i])) {
+          blocks[i].setAttribute('data-agy-sms-first', '1');
+          break;
+        }
+      }
+    }
   }
 
   function calcSmsNextDelay(el) {
@@ -1959,11 +2263,25 @@
     } catch { /* ignore */ }
   }
 
+  function stopSmsStreamTicker() {
+    if (smsStreamTickTimer) {
+      clearInterval(smsStreamTickTimer);
+      smsStreamTickTimer = null;
+    }
+  }
+
   function flushSmsQueueNow() {
+    stopSmsStreamTicker();
     if (smsPumpTimer) {
       clearTimeout(smsPumpTimer);
       smsPumpTimer = null;
     }
+    for (const entry of smsStreamingMap.values()) {
+      if (entry && entry.el && entry.el.isConnected) {
+        entry.el.setAttribute('data-agy-sms', 'shown');
+      }
+    }
+    smsStreamingMap.clear();
     while (smsQueue.length) {
       const item = smsQueue.shift();
       if (item && item.el && item.el.isConnected) {
@@ -1981,10 +2299,11 @@
     }
     const pill = document.getElementById(SMS_TYPING_PILL_ID);
     if (pill) pill.remove();
-    const nodes = document.querySelectorAll('[data-agy-sms], [data-agy-sms-first]');
+    const nodes = document.querySelectorAll('[data-agy-sms], [data-agy-sms-first], [data-agy-sms-bubble]');
     for (let i = 0; i < nodes.length; i++) {
       nodes[i].removeAttribute('data-agy-sms');
       nodes[i].removeAttribute('data-agy-sms-first');
+      nodes[i].removeAttribute('data-agy-sms-bubble');
     }
     smsSeenEls = new WeakSet();
     smsStreak = 0;
@@ -2014,7 +2333,7 @@
     if (now - smsLastPopAt > 2600) smsStreak = 0;
     smsLastPopAt = now;
 
-    markSmsFirstInRoot(el);
+    markSmsBubbleAttrs(el, item.isUser);
     el.setAttribute('data-agy-sms', 'pop');
     playSmsSfx(item.isUser ? 'send' : 'receive', prefs.smsSfx, smsStreak++);
     scrollBubbleIntoViewSoftly(el);
@@ -2029,47 +2348,18 @@
       setSmsTypingPillVisible(true);
       const waitMs = calcSmsNextDelay(el);
       smsPumpTimer = setTimeout(pumpSmsQueue, waitMs);
+    } else if (smsStreamingMap.size > 0) {
+      setSmsTypingPillVisible(true);
     } else {
       setSmsTypingPillVisible(false);
     }
   }
 
-  function scanSmsBubbles(forceHistory) {
-    if (IS_TOP || !document.body) return;
-    if (!prefs.enabled || !prefs.smsBubble) return;
-
-    const candidates = document.querySelectorAll(`${SMS_ROOT_SEL} p, [data-testid="user-message-content"]`);
-    const fresh = [];
-    const freshRoots = new Set();
-
-    for (let i = 0; i < candidates.length; i++) {
-      const el = candidates[i];
-      if (smsSeenEls.has(el)) continue;
-      if (!isSmsBubbleEligible(el)) continue;
-      smsSeenEls.add(el);
-      const isUser = el.matches('[data-testid="user-message-content"]');
-      const root = isUser ? el : (el.closest(SMS_ROOT_SEL) || el);
-      freshRoots.add(root);
-      fresh.push({ el, isUser });
-    }
-
-    if (!fresh.length) return;
-
-    const inGrace = !!forceHistory || Date.now() < smsHistoryGraceUntil || freshRoots.size >= 3 || fresh.length > 24;
-    if (inGrace) {
-      for (let i = 0; i < fresh.length; i++) {
-        markSmsFirstInRoot(fresh[i].el);
-        fresh[i].el.setAttribute('data-agy-sms', 'shown');
-      }
-      return;
-    }
-
-    for (let i = 0; i < fresh.length; i++) {
-      const item = fresh[i];
-      markSmsFirstInRoot(item.el);
-      item.el.setAttribute('data-agy-sms', 'pending');
-      smsQueue.push(item);
-    }
+  function enqueueSmsBubbleForPop(item) {
+    if (!item || !item.el || !item.el.isConnected) return;
+    markSmsBubbleAttrs(item.el, item.isUser);
+    item.el.setAttribute('data-agy-sms', 'pending');
+    smsQueue.push(item);
 
     if (!smsPumpTimer) {
       const gapSinceLast = Date.now() - smsLastPopAt;
@@ -2083,19 +2373,137 @@
     }
   }
 
+  function isBlockFinishedInRoot(el, root) {
+    if (!el || !root || !root.isConnected) return true;
+    const blocks = root.querySelectorAll('p, li, blockquote, h1, h2, h3, h4, h5, h6, pre, table');
+    let lastEligible = null;
+    for (let i = blocks.length - 1; i >= 0; i--) {
+      if (isSmsBubbleEligible(blocks[i])) {
+        lastEligible = blocks[i];
+        break;
+      }
+    }
+    // 只要同一条回复里后面已经出现了新的顶层块，说明当前块已流式输出完毕
+    return !!lastEligible && lastEligible !== el;
+  }
+
+  function checkSettledStreamingBubbles() {
+    if (!prefs.enabled || !prefs.smsBubble || document.hidden) {
+      flushSmsQueueNow();
+      return;
+    }
+    if (!smsStreamingMap.size) {
+      stopSmsStreamTicker();
+      if (!smsQueue.length && !smsPumpTimer) setSmsTypingPillVisible(false);
+      return;
+    }
+    const now = Date.now();
+    const ready = [];
+    for (const [el, entry] of smsStreamingMap.entries()) {
+      if (!el || !el.isConnected) {
+        smsStreamingMap.delete(el);
+        continue;
+      }
+      const curText = el.textContent || '';
+      if (curText !== entry.lastText) {
+        entry.lastText = curText;
+        entry.lastMutAt = now;
+      }
+      const hasNext = isBlockFinishedInRoot(el, entry.root);
+      const idleMs = now - entry.lastMutAt;
+      const totalMs = now - entry.createdAt;
+      if (hasNext || idleMs >= 620 || totalMs >= 7500) {
+        smsStreamingMap.delete(el);
+        ready.push({ el, isUser: false });
+      }
+    }
+    for (let i = 0; i < ready.length; i++) {
+      enqueueSmsBubbleForPop(ready[i]);
+    }
+    if (!smsStreamingMap.size) {
+      stopSmsStreamTicker();
+      if (!smsQueue.length && !smsPumpTimer) setSmsTypingPillVisible(false);
+    } else {
+      setSmsTypingPillVisible(true);
+    }
+  }
+
+  function ensureSmsStreamTicker() {
+    if (smsStreamTickTimer || !smsStreamingMap.size) return;
+    smsStreamTickTimer = setInterval(checkSettledStreamingBubbles, 120);
+  }
+
+  function scanSmsBubbles(forceHistory) {
+    if (IS_TOP || !document.body) return;
+    if (!prefs.enabled || !prefs.smsBubble) return;
+
+    const candidates = document.querySelectorAll(SMS_QUERY_SEL);
+    const fresh = [];
+    const freshRoots = new Set();
+
+    for (let i = 0; i < candidates.length; i++) {
+      const el = candidates[i];
+      if (smsSeenEls.has(el)) continue;
+      if (!isSmsBubbleEligible(el)) continue;
+      smsSeenEls.add(el);
+      const isUser = el.matches('[data-testid="user-message-content"]');
+      const root = isUser ? el : (el.closest(SMS_ROOT_SEL) || el);
+      freshRoots.add(root);
+      fresh.push({ el, isUser, root });
+    }
+
+    if (fresh.length) {
+      const inGrace = !!forceHistory || Date.now() < smsHistoryGraceUntil || freshRoots.size >= 3 || fresh.length > 24;
+      if (inGrace) {
+        for (let i = 0; i < fresh.length; i++) {
+          markSmsBubbleAttrs(fresh[i].el, fresh[i].isUser);
+          fresh[i].el.setAttribute('data-agy-sms', 'shown');
+        }
+        return;
+      }
+
+      const now = Date.now();
+      for (let i = 0; i < fresh.length; i++) {
+        const item = fresh[i];
+        markSmsBubbleAttrs(item.el, item.isUser);
+        if (item.isUser) {
+          enqueueSmsBubbleForPop(item);
+        } else {
+          // AI 段落先暂隐等待本段流式写完，再整段作为完整气泡弹出并播音效
+          item.el.setAttribute('data-agy-sms', 'streaming');
+          smsStreamingMap.set(item.el, {
+            el: item.el,
+            root: item.root,
+            lastText: item.el.textContent || '',
+            lastMutAt: now,
+            createdAt: now
+          });
+        }
+      }
+      if (smsStreamingMap.size > 0) {
+        setSmsTypingPillVisible(true);
+        ensureSmsStreamTicker();
+      }
+    }
+
+    if (smsStreamingMap.size > 0) {
+      checkSettledStreamingBubbles();
+    }
+  }
+
   function replayLatestSmsTurn() {
     if (IS_TOP || !document.body || !prefs.enabled || !prefs.smsBubble) return;
     flushSmsQueueNow();
     const roots = document.querySelectorAll(SMS_ROOT_SEL);
     let targetBubbles = [];
     for (let i = roots.length - 1; i >= 0; i--) {
-      const ps = roots[i].querySelectorAll('p');
+      const blocks = roots[i].querySelectorAll('p, li, blockquote, h1, h2, h3, h4, h5, h6, pre, table');
       const valid = [];
-      for (let j = 0; j < ps.length; j++) {
-        if (isSmsBubbleEligible(ps[j])) valid.push(ps[j]);
+      for (let j = 0; j < blocks.length; j++) {
+        if (isSmsBubbleEligible(blocks[j])) valid.push(blocks[j]);
       }
       if (valid.length) {
-        targetBubbles = valid.slice(-16);
+        targetBubbles = valid.slice(-18);
         break;
       }
     }
@@ -2105,7 +2513,7 @@
     for (let i = 0; i < targetBubbles.length; i++) {
       const el = targetBubbles[i];
       smsSeenEls.add(el);
-      markSmsFirstInRoot(el);
+      markSmsBubbleAttrs(el, false);
       el.setAttribute('data-agy-sms', 'pending');
       smsQueue.push({ el, isUser: false });
     }
@@ -2131,13 +2539,22 @@
       if (!prefs.enabled || !prefs.smsBubble) return;
       if (document.hidden) return;
       let relevant = false;
+      let hasNewNodes = false;
       for (let i = 0; i < mutations.length; i++) {
-        if (!isOwnUiNode(mutations[i].target)) {
-          relevant = true;
-          break;
+        const m = mutations[i];
+        if (isOwnUiNode(m.target)) continue;
+        relevant = true;
+        if (m.type === 'childList' && m.addedNodes && m.addedNodes.length > 0) {
+          hasNewNodes = true;
         }
       }
-      if (relevant) scheduleSmsScan(50);
+      if (!relevant) return;
+      // 新段落节点刚挂入 DOM 时同步截获，0ms 防流式闪烁
+      if (hasNewNodes && Date.now() >= smsHistoryGraceUntil) {
+        scanSmsBubbles(false);
+      } else {
+        scheduleSmsScan(40);
+      }
     });
     obs.observe(document.body, { childList: true, subtree: true, characterData: true });
     if (prefs.enabled && prefs.smsBubble) {
@@ -3233,6 +3650,20 @@
       // 烛火提灯（烛火酒馆单色细线图标）
       add('path', { d: 'M12 3.2c3.2 4 5.5 7 5.5 10.6a5.5 5.5 0 0 1-11 0c0-3.6 2.3-6.6 5.5-10.6Z' });
       add('path', { d: 'M12 11.2c1.3 1.6 2 2.8 2 4.1a2 2 0 0 1-4 0c0-1.3.7-2.5 2-4.1Z' });
+    } else if (iconType === 'raccoon') {
+      // 小浣熊耳罩轮廓
+      add('path', { d: 'M5 9.5L6.5 4.2l4 2.4a8.2 8.2 0 0 1 3 0l4-2.4L19 9.5c1.2 1.6 1.6 3.5 1 5.3-1 3-4.2 5-8 5s-7-2-8-5c-.6-1.8-.2-3.7 1-5.3Z' });
+      add('circle', { cx: '9.2', cy: '12.6', r: '1.2' });
+      add('circle', { cx: '14.8', cy: '12.6', r: '1.2' });
+      add('path', { d: 'M11 15.8l1 1 1-1' });
+    } else if (iconType === 'citrus') {
+      // 西柚气泡切片
+      add('circle', { cx: '12', cy: '12', r: '8.2' });
+      add('path', { d: 'M12 3.8v16.4M3.8 12h16.4M6.2 6.2l11.6 11.6M17.8 6.2L6.2 17.8' });
+    } else if (iconType === 'velvet') {
+      // 黑丝绒菱形切面
+      add('path', { d: 'M12 3.2l7.6 8.8L12 20.8 4.4 12 12 3.2Z' });
+      add('path', { d: 'M12 7.2l4.2 4.8L12 16.8 7.8 12 12 7.2Z' });
     } else if (iconType === 'phone') {
       add('rect', { x: '6', y: '2.8', width: '12', height: '18.4', rx: '2.6' });
       add('path', { d: 'M10.5 17.8h3' });
@@ -3249,8 +3680,6 @@
     if (!IS_TOP || !document.body) return;
     try {
       let host = document.getElementById(UI_HOST_ID);
-      const prevPanelEl = document.getElementById('agy-cream-panel');
-      const prevPanelScrollTop = prevPanelEl ? prevPanelEl.scrollTop : 0;
 
       if (!prefs.showFab) {
         if (host) host.remove();
@@ -3415,7 +3844,7 @@
               updatePrefs({ enabled: true, theme: item.id });
             }
           }, [
-            makeEl('span', `width:11px !important;height:11px !important;border-radius:50% !important;border:1px solid ${item.dot} !important;background:${item.swatch} !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;flex-shrink:0 !important;`, null, [
+            makeEl('span', `width:11px !important;height:11px !important;border-radius:50% !important;border:none !important;box-shadow:0 1px 3px rgba(0,0,0,0.12) !important;background:${item.swatch} !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;flex-shrink:0 !important;`, null, [
               makeEl('span', `width:4.5px !important;height:4.5px !important;border-radius:50% !important;background:${item.dot} !important;display:block !important;`)
             ]),
             makeEl('span', `color:${t.text} !important;background:transparent !important;flex:1 !important;`, { text: item.name }),
@@ -3540,6 +3969,32 @@
           ])
         : null;
 
+      const smsRadiusRow = prefs.smsBubble
+        ? makeEl('div', 'display:grid !important;grid-template-columns:repeat(4,1fr) !important;gap:3px !important;background:transparent !important;', null, [
+            [8, '小圆角'],
+            [14, '中圆角'],
+            [18, '标准'],
+            [24, '大圆润']
+          ].map(([rad, label]) => {
+            const active = (prefs.smsRadius ?? 18) === rad;
+            return makeEl('button', [
+              'border:none !important',
+              `background:${active ? t.accentSoft : t.sidebarMuted} !important`,
+              `color:${active ? t.text : t.textSub} !important`,
+              `font-family:${fontStack} !important`,
+              'font-size:9.5px !important',
+              `font-weight:${active ? '600' : '400'} !important`,
+              'padding:4px 0 !important',
+              'border-radius:7px !important',
+              'cursor:pointer !important'
+            ].join(';'), {
+              type: 'button',
+              text: label,
+              onclick: () => updatePrefs({ smsRadius: rad })
+            });
+          }))
+        : null;
+
       const dockSeg = makeEl('div', `display:grid !important;grid-template-columns:1fr 1fr !important;gap:3px !important;background:${t.sidebarMuted} !important;padding:2px !important;border-radius:8px !important;`, null, [
         makeEl('button', segBtnStyle(prefs.dockMode === 'composer'), {
           type: 'button',
@@ -3646,8 +4101,8 @@
         : null;
 
       const sizePresetRow = makeEl('div', 'display:grid !important;grid-template-columns:repeat(4,1fr) !important;gap:3px !important;background:transparent !important;', null,
-        FONT_SIZE_PRESETS.map(sz => {
-          const active = Math.abs(prefs.fontSize - sz) < 0.05;
+        [12, 12.5, 13, 13.5].map(sz => {
+          const active = Math.abs(prefs.fontSize - sz) < 0.01;
           return makeEl('button', smallChipStyle(active), {
             type: 'button',
             text: String(sz),
@@ -3656,110 +4111,72 @@
         })
       );
 
-      const sizeInput = makeEl('input', [
+      const customSizeInput = makeEl('input', [
         'width:100% !important',
         'min-width:0 !important',
         'box-sizing:border-box !important',
-        `border:1px solid ${t.hairlineStrong} !important`,
-        `background:${t.sidebarMuted} !important`,
-        `color:${t.strong} !important`,
-        'border-radius:7px !important',
-        'padding:4px 4px !important',
-        'text-align:center !important',
-        `font-family:${fontStack} !important`,
-        'font-size:11.5px !important',
-        'font-weight:500 !important',
-        'outline:none !important',
-        'appearance:textfield !important',
-        '-moz-appearance:textfield !important'
-      ].join(';'), {
-        type: 'number',
-        inputmode: 'decimal',
-        min: String(FONT_SIZE_MIN),
-        max: String(FONT_SIZE_MAX),
-        step: '0.5',
-        placeholder: `${FONT_SIZE_MIN}-${FONT_SIZE_MAX}`,
-        'aria-label': '输入正文字号',
-        onclick: e => e.stopPropagation()
-      });
-      sizeInput.value = String(prefs.fontSize);
-
-      const commitCustomFontSize = () => {
-        const raw = String(sizeInput.value || '').trim();
-        if (!raw) {
-          sizeInput.value = String(prefs.fontSize);
-          return;
-        }
-        const next = clampFontSize(raw, prefs.fontSize);
-        sizeInput.value = String(next);
-        if (Math.abs(next - prefs.fontSize) >= 0.05) {
-          updatePrefs({ fontSize: next });
-        }
-      };
-
-      sizeInput.addEventListener('keydown', e => {
-        e.stopPropagation();
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          commitCustomFontSize();
-        } else if (e.key === 'Escape') {
-          e.preventDefault();
-          sizeInput.value = String(prefs.fontSize);
-          sizeInput.blur();
-        }
-      });
-      sizeInput.addEventListener('blur', () => {
-        commitCustomFontSize();
-      });
-
-      const stepBtnStyle = [
         'border:none !important',
+        'outline:none !important',
         `background:${t.sidebarMuted} !important`,
         `color:${t.text} !important`,
         `font-family:${fontStack} !important`,
-        'font-size:12px !important',
-        'font-weight:600 !important',
-        'padding:4px 0 !important',
+        'font-size:10px !important',
+        'padding:4px 8px !important',
         'border-radius:7px !important',
-        'cursor:pointer !important',
-        'line-height:1 !important'
-      ].join(';');
+        'text-align:center !important'
+      ].join(';'), {
+        type: 'number',
+        step: '0.5',
+        min: '9',
+        max: '32',
+        value: String(prefs.fontSize),
+        placeholder: '9 ~ 32',
+        title: '手填字号（px），回车生效'
+      });
 
-      const sizeCustomRow = makeEl('div', 'display:grid !important;grid-template-columns:26px 1fr auto 26px auto !important;align-items:center !important;gap:4px !important;background:transparent !important;', null, [
-        makeEl('button', stepBtnStyle, {
-          type: 'button',
-          text: '-',
-          title: '减小字号',
-          onclick: () => updatePrefs({ fontSize: clampFontSize(prefs.fontSize - 1, prefs.fontSize) })
-        }),
-        sizeInput,
-        makeEl('span', `font-size:10px !important;color:${t.textMuted} !important;background:transparent !important;user-select:none !important;`, { text: 'px' }),
-        makeEl('button', stepBtnStyle, {
-          type: 'button',
-          text: '+',
-          title: '增大字号',
-          onclick: () => updatePrefs({ fontSize: clampFontSize(prefs.fontSize + 1, prefs.fontSize) })
-        }),
+      const applyCustomFontSize = () => {
+        const val = parseFloat(customSizeInput.value);
+        if (!Number.isFinite(val)) {
+          customSizeInput.value = String(prefs.fontSize);
+          return;
+        }
+        const clamped = Math.round(Math.max(9, Math.min(32, val)) * 10) / 10;
+        customSizeInput.value = String(clamped);
+        if (Math.abs(clamped - prefs.fontSize) >= 0.01) {
+          updatePrefs({ fontSize: clamped });
+        }
+      };
+
+      customSizeInput.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          applyCustomFontSize();
+        }
+      });
+      customSizeInput.addEventListener('change', applyCustomFontSize);
+
+      const sizeCustomRow = makeEl('div', 'display:grid !important;grid-template-columns:1fr auto !important;gap:4px !important;align-items:center !important;background:transparent !important;', null, [
+        customSizeInput,
         makeEl('button', [
           'border:none !important',
-          `background:${t.accent} !important`,
-          `color:${t.accentText} !important`,
+          `background:${t.accentSoft} !important`,
+          `color:${t.text} !important`,
           `font-family:${fontStack} !important`,
-          'font-size:10px !important',
+          'font-size:9.5px !important',
           'font-weight:600 !important',
-          'padding:4px 8px !important',
+          'padding:4px 9px !important',
           'border-radius:7px !important',
           'cursor:pointer !important',
           'white-space:nowrap !important'
         ].join(';'), {
           type: 'button',
           text: '应用',
-          onmousedown: e => e.preventDefault(),
-          onclick: () => commitCustomFontSize()
+          onclick: applyCustomFontSize
         })
       ]);
 
-      const sizeRow = makeEl('div', 'display:flex !important;flex-direction:column !important;gap:4px !important;background:transparent !important;', null, [
+      const sizeRow = makeEl('div', 'display:flex !important;flex-direction:column !important;gap:3px !important;background:transparent !important;', null, [
         sizePresetRow,
         sizeCustomRow
       ]);
@@ -3922,6 +4339,7 @@
         smsModeSeg,
         smsSfxRow,
         smsSpeedRow,
+        smsRadiusRow,
         makeEl('div', secLabelStyle, null, [makeEl('span', 'background:transparent !important;', { text: '台词高亮' })]),
         dialogueSeg,
         makeEl('div', secLabelStyle, null, [makeEl('span', 'background:transparent !important;', { text: '正文排版' })]),
@@ -3934,7 +4352,7 @@
         makeEl('div', secLabelStyle, null, [makeEl('span', 'background:transparent !important;', { text: '输入框' })]),
         composerSeg,
         makeEl('div', secLabelStyle, null, [
-          makeEl('span', 'background:transparent !important;', { text: '正文字号' }),
+          makeEl('span', 'background:transparent !important;', { text: '字号' }),
           makeEl('span', 'background:transparent !important;', { text: `${prefs.fontSize}px` })
         ]),
         sizeRow,
@@ -3957,9 +4375,6 @@
       ]);
 
       host.replaceChildren(backdrop, fab, panel);
-      if (panelOpen && prevPanelScrollTop > 0) {
-        panel.scrollTop = prevPanelScrollTop;
-      }
       lastUiError = null;
     } catch (err) {
       lastUiError = String(err && err.message ? err.message : err);

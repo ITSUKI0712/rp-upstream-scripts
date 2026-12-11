@@ -6,7 +6,7 @@
 
 | 脚本文件名 | 当前版本 | 上游 Gist | 本仓库 Raw 直链 |
 | :--- | :--- | :--- | :--- |
-| `oat-cream.user.js` | `0.8.6.2`（基于上游 `0.8.6`，支持对话正文自定义字号、修复自定义壁纸/纸书底图下弹窗透明叠字） | [Gist](https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60) | [Raw 安装](https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js) |
+| `oat-cream.user.js` | `0.9.8.1`（基于上游 `0.9.8`，保留对话正文字号隔离，修复自定义壁纸/纸书底图下弹窗透明叠字） | [Gist](https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60) | [Raw 安装](https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js) |
 | `igs-stage-mobile.user.js` | `2.1.0` | [Gist](https://gist.github.com/Anyno001/013b0b4997ed3d6647ff93d4e54f27dc) | [Raw 安装](https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/igs-stage-mobile.user.js) |
 | `agy-word-rewrite.user.js` | `1.2.4` | [Gist](https://gist.github.com/Anyno001/e064d0d5bdc2fe11620940bc1f46d082) | [Raw 安装](https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/agy-word-rewrite.user.js) |
 | `agy-auto-compact.user.js` | `1.0.4` | [Gist](https://gist.github.com/Anyno001/712983709d1c630709f0e0aed0dce505) | [Raw 安装](https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/agy-auto-compact.user.js) |
