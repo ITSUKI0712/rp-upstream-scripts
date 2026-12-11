@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Oat Cream Reader (燕麦鼠尾草阅读样式)
 // @namespace    https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60
-// @version      0.8.6.1
+// @version      0.8.6.2
 // @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 羊皮手记 / 烛火酒馆六套主题，支持 IGS 短信气泡皮肤（一段一气泡自动连续弹出+音效）、酒馆 QR 风输入框统一工具栏（整合皮肤/IGS/天音小手机/自动总结流光提醒）、实体纸书排版、对话正文自定义输入字号、台词高亮与 MCP 跑团面板联动
 // @author       Custom Cream UI
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
@@ -1045,10 +1045,12 @@
       `
       : '';
 
-    // 有自定义背景壁纸或纸书底图时：让 iframe 里的纯色外层变透明，透出底层固定书页/壁纸
+    // 有自定义背景壁纸或纸书底图时：让 iframe 里的纯色外层变透明，透出底层固定书页/壁纸（排除弹窗与设置窗口）
     const customBgTransparencyCSS = (!IS_TOP && hasEffectiveBg)
       ? `
-        html, body, #root, #app, [class*="bg-shell"], [class*="bg-background"] {
+        html, body, #root, #app,
+        [class*="bg-shell"]:not([role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="dialog"] *, [role="alertdialog"] *, [aria-modal="true"] *),
+        [class*="bg-background"]:not([role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="dialog"] *, [role="alertdialog"] *, [aria-modal="true"] *) {
           background-color: transparent !important;
           background-image: none !important;
         }
@@ -1057,7 +1059,8 @@
           z-index: 1;
         }
         /* 确保对话流清晰可读，顶部/底部栏略带磨砂 */
-        header, [role="banner"] {
+        header:not([role="dialog"] *, [role="alertdialog"] *, [aria-modal="true"] *),
+        [role="banner"]:not([role="dialog"] *, [role="alertdialog"] *, [aria-modal="true"] *) {
           background-color: rgba(${t.canvasRgb}, ${isPaperbook && !hasBgImg ? '0.88' : '0.80'}) !important;
           backdrop-filter: blur(10px) !important;
           -webkit-backdrop-filter: blur(10px) !important;
@@ -1437,6 +1440,21 @@
       ${dialogueHighlightCSS}
       ${customHeaderCSS}
       ${customBgTransparencyCSS}
+
+      /* 弹窗与设置窗口底色保护：自定义壁纸或纸书底图模式下保持实体底色不叠字 */
+      [role="dialog"], [role="alertdialog"], [aria-modal="true"] {
+        --background: var(--cream-popover) !important;
+        --shell: var(--cream-popover) !important;
+        --sidebar: var(--cream-sidebar) !important;
+      }
+      [role="dialog"], [role="alertdialog"], .mat-mdc-dialog-surface {
+        background-color: var(--cream-popover) !important;
+        color: var(--cream-text) !important;
+        box-shadow: ${t.panelShadow} !important;
+      }
+      :is([role="dialog"], [role="alertdialog"], [aria-modal="true"]) :is([class*="bg-background"], [class*="bg-shell"]) {
+        background-color: var(--cream-popover) !important;
+      }
 
       #${BG_LAYER_ID} {
         position: fixed !important;
