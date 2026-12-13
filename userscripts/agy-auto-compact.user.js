@@ -1,9 +1,9 @@
 // ==UserScript==
-// @name         Antigravity Auto Compact (反重力自动总结)
+// @name         Antigravity Auto Compact (反重力缓存水位提醒)
 // @namespace    https://gist.github.com/Anyno001/712983709d1c630709f0e0aed0dce505
-// @version      1.0.4
-// @description  适配手机/网页端 Antigravity 的自动总结脚本：Shadow DOM 样式隔离、无描边跟随 oat-cream 皮肤色板、无缝接入输入框 QR 工具栏；开局按 Prompt Cache 缓存折算最优模型自动算好阈值，临近/到达水位线自动让 QR 工具栏按钮与胶囊变流光，并默认在到达水位线时弹出柔和提醒卡（支持一键存档+/compact、仅先存档去开新窗、推迟或忽略），无需每次开新对话手动点胶囊。
-// @author       Antigravity Auto Compact
+// @version      1.0.5
+// @description  适配 Agy-RP 的网页/手机端缓存水位监测与快捷操作脚本：默认 180K 水位（支持快捷切换、自选输入与全局默认），自动跟随 oat-cream 皮肤主题与 QR 输入框工具栏，提供「发送存档指令」「复制续档指令」「发送原生大总结」一键快捷操作。
+// @author       Antigravity Auto Compact (Agy-RP Edition)
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/agy-auto-compact.user.js
 // @downloadURL  https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/agy-auto-compact.user.js
 // @match        https://antigravity.google/*
@@ -13,6 +13,7 @@
 // @match        https://*.antigravity.static.usercontent.goog/*
 // @grant        GM_getValue
 // @grant        GM_setValue
+// @grant        GM_setClipboard
 // @grant        GM_addValueChangeListener
 // @grant        GM_registerMenuCommand
 // @grant        unsafeWindow
@@ -35,82 +36,24 @@
   const DOCK_ITEM_ID = 'auto-compact';
   const FRAME_ID = IS_TOP ? 'top' : `f_${Math.random().toString(36).slice(2, 7)}`;
 
-  // 预置常见周目档位（基于 Prompt Cache 折算 EOQ 最优间隔：计入先存档 + /compact 输出(6x) + 缓存击穿重读底噪，卡在 200K 红线前）
-  const BUILTIN_PROFILES = [
-    {
-      id: '诡秘之主',
-      label: '诡秘之主',
-      threshold512K: 155000,
-      rehydrateFloor: 51000,
-      reasons: '底噪≈51K · 净跑道≈104K(约15轮) · 缓存最优(<200K) · 超大世界书 · 引擎/强约束',
-      keywords: ['诡秘', '廷根', 'lotm', '水仙花街', '克莱恩', '非凡'],
-    },
-    {
-      id: '狂气山脉',
-      label: '狂气山脉',
-      threshold512K: 175000,
-      rehydrateFloor: 51000,
-      reasons: '底噪≈51K · 净跑道≈124K(约18轮) · 缓存最优(<200K) · 中型模组 · 跑团',
-      keywords: ['狂气山脉', '狂气', '南极', '登山', '修格斯', '穗高', '凯文'],
-    },
-    {
-      id: '堕渊',
-      label: '堕渊',
-      threshold512K: 170000,
-      rehydrateFloor: 50000,
-      reasons: '底噪≈50K · 净跑道≈120K(约17轮) · 缓存最优(<200K) · 中型模组 · 大纲硬锁',
-      keywords: ['堕渊', '白墨', '敖丙'],
-    },
-    {
-      id: '蛙祭',
-      label: '蛙祭',
-      threshold512K: 175000,
-      rehydrateFloor: 53000,
-      reasons: '底噪≈53K · 净跑道≈122K(约17轮) · 缓存最优(<200K) · 大型世界书 · 跑团',
-      keywords: ['蛙祭', '蟾童', '香火子', '柳承祖'],
-    },
-    {
-      id: 'HP-臭丫头',
-      label: 'HP-臭丫头',
-      threshold512K: 180000,
-      rehydrateFloor: 50000,
-      reasons: '底噪≈50K · 净跑道≈130K(约19轮) · 缓存最优(<200K) · 跑团',
-      keywords: ['霍格沃茨', '对角巷', '斯内普', '马尔福', '臭丫头'],
-    },
-  ];
+  const DEFAULT_THRESHOLD = 180000;
+  const MIN_THRESHOLD = 50000;
+  const MAX_THRESHOLD = 450000;
+  const QUICK_THRESHOLDS = [150000, 180000, 200000, 240000];
 
-  // 开局自由计算公式（与桌面端 calc-threshold.js v1.0.7 一致：缓存折算 EOQ + 不缩水底噪 + 200K 红线保护）
-  function computeCustomThreshold({ maxCtx = 512000, wbSize = 'medium', isTrpg = true, hasStrict = false }) {
-    const cap = Math.max(64000, Number(maxCtx) || 512000);
-    const rehydrateFloor = Math.min(51000, Math.round(cap * 0.45));
-    const resetFixedCost = 45000 + 135000 + Math.round(rehydrateFloor * 0.7) + 20000;
-    const turnGrowth = isTrpg ? 7000 : 5500;
-    const callsPerTurn = isTrpg ? (wbSize === 'huge' ? 2.2 : 2.0) : 1.3;
-    const cacheSlope = turnGrowth * callsPerTurn * 0.1;
-    let runway = Math.round(turnGrowth * Math.sqrt((2 * resetFixedCost) / Math.max(400, cacheSlope)));
-    if (wbSize === 'huge') runway -= 12000;
-    else if (wbSize === 'large') runway -= 8000;
-    else if (wbSize === 'medium') runway -= 4000;
-    if (hasStrict) runway -= 6000;
-    const maxSafe = cap >= 260000 ? 190000 : Math.round(cap * 0.78);
-    const minRunway = Math.min(95000, Math.max(40000, maxSafe - rehydrateFloor));
-    runway = Math.max(minRunway, runway);
-    const raw = rehydrateFloor + runway;
-    const minSafe = Math.min(maxSafe, rehydrateFloor + 45000);
-    return roundTo5K(Math.max(minSafe, Math.min(maxSafe, raw)));
-  }
+  const DEFAULT_SAVE_COMMAND =
+    '请先执行存档：派幕后书记官合并结账并完成落盘，无需继续推进正文。如果本轮已完整落盘，直接回复已存档。';
 
-  function roundTo5K(n) {
-    return Math.max(50000, Math.round(n / 5000) * 5000);
-  }
+  const LEGACY_SAVE_COMMANDS = new Set([
+    '存档',
+    '【自动总结提醒】本轮已达阈值，即将先存档并自动执行 /compact，请先执行存档。',
+    '【自动总结提醒】本轮已达阈值，即将自动执行 /compact。若本轮刚落盘且无新增剧情请直接回复「存档已完成」，否则请先执行存档。',
+    '请先执行存档（本轮存档完成后准备新开对话续档，无需继续推进正文）。',
+  ]);
 
-  function scaleThreshold(threshold512K, maxCtx, rehydrateFloor = 52000) {
-    const cap = Math.max(64000, Number(maxCtx) || 512000);
-    const floor = Math.min(Number(rehydrateFloor) || 52000, Math.round(cap * 0.45));
-    const maxSafe = cap >= 260000 ? 190000 : Math.round(cap * 0.78);
-    const minSafe = Math.min(maxSafe, floor + 45000);
-    const target = Math.min(Number(threshold512K) || 180000, maxSafe);
-    return roundTo5K(Math.max(minSafe, target));
+  function clampThreshold(n) {
+    const val = Math.round(Number(n) || DEFAULT_THRESHOLD);
+    return Math.max(MIN_THRESHOLD, Math.min(MAX_THRESHOLD, val));
   }
 
   function formatK(n) {
@@ -122,21 +65,16 @@
     return String(val);
   }
 
-  const LEGACY_SAVE_COMMANDS = new Set([
-    '存档',
-    '【自动总结提醒】本轮已达阈值，即将先存档并自动执行 /compact，请先执行存档。',
-  ]);
-
   function defaultPrefs() {
     return {
-      version: 1,
-      notifyOnThreshold: true, // 默认开启：到达水位线自动弹窗提醒 + QR/胶囊流光（不抢跑发消息）
+      version: 2,
+      defaultThreshold: DEFAULT_THRESHOLD,
+      notifyOnThreshold: true,
       saveBeforeCompact: true,
-      countdownSec: 5, // 5 = 全自动模式下弹出 5 秒倒计时卡后执行；0 = 纯静默直发
-      saveCommand: '【自动总结提醒】本轮已达阈值，即将自动执行 /compact。若本轮刚落盘且无新增剧情请直接回复「存档已完成」，否则请先执行存档。',
-      saveOnlyCommand: '请先执行存档（本轮存档完成后准备新开对话续档，无需继续推进正文）。',
+      countdownSec: 5,
+      saveCommand: DEFAULT_SAVE_COMMAND,
       compactGuide: '',
-      // Per-conversation: { [cid]: { enabled?: boolean, mode?: 'auto'|'manual', profileId?: string, manualThreshold?: number, snoozeUntilTokens?: number } }
+      // Per-conversation: { [cid]: { enabled?: boolean, mode?: 'default'|'manual', manualThreshold?: number, snoozeUntilTokens?: number } }
       conversations: {},
     };
   }
@@ -165,18 +103,23 @@
     return serialized;
   }
 
-  function loadPrefs() {
-    const raw = gmGetJson(STORAGE_KEY, null);
-    if (!raw || typeof raw !== 'object') return defaultPrefs();
+  function normalizePrefs(raw) {
+    const base = defaultPrefs();
+    if (!raw || typeof raw !== 'object') return base;
     const merged = {
-      ...defaultPrefs(),
+      ...base,
       ...raw,
+      defaultThreshold: clampThreshold(raw.defaultThreshold || DEFAULT_THRESHOLD),
       conversations: raw.conversations && typeof raw.conversations === 'object' ? raw.conversations : {},
     };
     if (!merged.saveCommand || LEGACY_SAVE_COMMANDS.has(merged.saveCommand)) {
-      merged.saveCommand = defaultPrefs().saveCommand;
+      merged.saveCommand = DEFAULT_SAVE_COMMAND;
     }
     return merged;
+  }
+
+  function loadPrefs() {
+    return normalizePrefs(gmGetJson(STORAGE_KEY, null));
   }
 
   let prefs = loadPrefs();
@@ -207,8 +150,97 @@
     }
   }
 
+  function cleanTitleText(raw) {
+    let s = String(raw || '').replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    s = s
+      .replace(/\s*[-|–—·]\s*Antigravity.*$/i, '')
+      .replace(/^Antigravity\s*[-|–—·]\s*/i, '')
+      .trim();
+    if (!s || /^antigravity$/i.test(s) || /^new\s+chat$/i.test(s) || /^新对话$/.test(s)) return '';
+    return s;
+  }
+
+  function readTitleFromDocument() {
+    const exactSelectors = [
+      '[data-testid="conversation-title"]',
+      '[data-testid="chat-title"]',
+      'header h1',
+      'header h2',
+    ];
+    const exactCandidates = [];
+    for (const sel of exactSelectors) {
+      let nodes;
+      try { nodes = document.querySelectorAll(sel); } catch { continue; }
+      for (const el of nodes) {
+        if (!el) continue;
+        const txt = (el.innerText || el.textContent || '').trim();
+        if (txt) exactCandidates.push(txt);
+        const attrTitle = el.getAttribute?.('title');
+        if (attrTitle) exactCandidates.push(attrTitle);
+      }
+    }
+    if (document.title) exactCandidates.push(document.title);
+
+    let fallback = '';
+    for (const raw of exactCandidates) {
+      const cleaned = cleanTitleText(raw);
+      if (!cleaned) continue;
+      if (/^RP-/i.test(cleaned)) return cleaned;
+      const rpMatch = cleaned.match(/RP-\S+/);
+      if (rpMatch) return rpMatch[0];
+      if (!fallback && cleaned.length <= 80) fallback = cleaned;
+    }
+
+    const looseCandidates = [];
+    try {
+      for (const el of document.querySelectorAll('header [title], header')) {
+        const attrTitle = el.getAttribute?.('title');
+        if (attrTitle) looseCandidates.push(attrTitle);
+        const txt = (el.innerText || el.textContent || '').trim();
+        if (txt) {
+          for (const line of txt.split(/\r?\n/)) {
+            if (line.trim()) looseCandidates.push(line.trim());
+          }
+        }
+      }
+    } catch {}
+
+    for (const raw of looseCandidates) {
+      const cleaned = cleanTitleText(raw);
+      if (!cleaned) continue;
+      const rpMatch = cleaned.match(/RP-\S+/);
+      if (rpMatch) return rpMatch[0];
+      if (!fallback && cleaned.length <= 80) fallback = cleaned;
+    }
+    return fallback;
+  }
+
+  function resolveConfig(cid, maxCtx) {
+    const ov = (cid && prefs.conversations[cid]) || {};
+    const globalDefault = clampThreshold(prefs.defaultThreshold || DEFAULT_THRESHOLD);
+    const isManual = ov.mode === 'manual' && Number(ov.manualThreshold) >= MIN_THRESHOLD;
+    let baseThreshold = isManual ? clampThreshold(ov.manualThreshold) : globalDefault;
+    const cap = Number(maxCtx) || 0;
+    if (cap >= 64000) {
+      const capGuard = Math.floor(cap * 0.9);
+      if (baseThreshold > capGuard) baseThreshold = capGuard;
+    }
+    const snooze = Number(ov.snoozeUntilTokens || 0);
+    const threshold = snooze > baseThreshold ? snooze : baseThreshold;
+    return {
+      cid,
+      enabled: Boolean(ov.enabled),
+      isManual,
+      globalDefault,
+      baseThreshold,
+      threshold,
+      snoozed: snooze > baseThreshold,
+    };
+  }
+
   // =========================================================
-  // PART 1: 聊天工作帧（在含输入框的帧里读取 Token 并执行动作）
+  // PART 1: 聊天工作帧（读取上下文占用、标题并执行指令）
   // =========================================================
   let lastUserTypingAt = 0;
   let lastBusyAt = 0;
@@ -285,7 +317,6 @@
     return null;
   }
 
-  // Web DOM 兜底解析（兼容 "153.4K of 512K tokens"）
   function readTokensFromDomFallback() {
     const text = document.body?.innerText || '';
     const m = text.match(/(\d+(?:\.\d+)?)\s*([KkMm])\s*(?:of|\/)\s*(\d+(?:\.\d+)?)\s*([KkMm])\s*tokens?/i);
@@ -295,6 +326,21 @@
       used: Math.round(parseFloat(m[1]) * mult(m[2])),
       maxCtx: Math.round(parseFloat(m[3]) * mult(m[4])),
     };
+  }
+
+  function readConversationTitle(live) {
+    const liveCandidates = [
+      live?.conversationTitle,
+      live?.title,
+      live?.metadata?.title,
+      live?.annotations?.title,
+      live?.summary?.title,
+    ];
+    for (const raw of liveCandidates) {
+      const cleaned = cleanTitleText(raw);
+      if (cleaned) return cleaned;
+    }
+    return readTitleFromDocument();
   }
 
   function readTokenSnapshot() {
@@ -309,70 +355,15 @@
       }
     }
     if (!maxCtx) maxCtx = 512000;
+    const title = readConversationTitle(live);
     const cid =
       live?.conversationId ||
       (location.pathname && location.pathname.length > 1 ? `path:${location.pathname}` : '') ||
-      (document.title ? `title:${document.title.slice(0, 40)}` : 'default');
+      (title ? `title:${title.slice(0, 40)}` : 'default');
     const generating =
       Boolean(document.querySelector('button[data-testid="input-cancel-button"], button[data-testid="cancel-button"]')) ||
       (live ? live.fullyIdle === false : false);
-    return { cid, used, maxCtx, generating };
-  }
-
-  function detectProfileInFrame() {
-    const parts = [document.title || ''];
-    const header = document.querySelector('header, [data-testid="conversation-title"]');
-    if (header) parts.push(header.innerText || '');
-    const msgs = document.querySelectorAll('[data-testid="user-message"], [data-testid="agent-response"]');
-    for (let i = 0; i < Math.min(3, msgs.length); i++) {
-      parts.push((msgs[i].innerText || '').slice(0, 260));
-    }
-    if (msgs.length > 3) {
-      parts.push((msgs[msgs.length - 1].innerText || '').slice(0, 260));
-    }
-    const hay = parts.join('\n').toLowerCase();
-    let best = null;
-    let bestScore = 0;
-    for (const p of BUILTIN_PROFILES) {
-      let score = 0;
-      if (hay.includes(p.id.toLowerCase())) score += 8;
-      for (const kw of p.keywords) {
-        if (hay.includes(kw.toLowerCase())) score += 4;
-      }
-      if (score > bestScore) {
-        bestScore = score;
-        best = p;
-      }
-    }
-    return bestScore >= 4 ? best.id : '';
-  }
-
-  function resolveConfig(cid, maxCtx, detectedProfileId) {
-    const ov = (cid && prefs.conversations[cid]) || {};
-    const pid = ov.profileId || detectedProfileId || '';
-    const profile = BUILTIN_PROFILES.find((p) => p.id === pid) || null;
-    const base512K = profile ? profile.threshold512K : 180000;
-    const baseFloor = profile ? profile.rehydrateFloor : 52000;
-    const autoThreshold = scaleThreshold(base512K, maxCtx, baseFloor);
-    const isManual = ov.mode === 'manual' && Number(ov.manualThreshold) >= 35000;
-    const baseThreshold = isManual ? Number(ov.manualThreshold) : autoThreshold;
-    const snooze = Number(ov.snoozeUntilTokens || 0);
-    const threshold = snooze > baseThreshold ? snooze : baseThreshold;
-    return {
-      cid,
-      enabled: Boolean(ov.enabled),
-      isManual,
-      profile,
-      autoThreshold,
-      baseThreshold,
-      threshold,
-      snoozed: snooze > baseThreshold,
-      reason: isManual
-        ? '手动指定阈值'
-        : profile
-        ? `${profile.label} · ${profile.reasons}`
-        : '通用对话 · 缓存回本最优(<200K)',
-    };
+    return { cid, used, maxCtx, generating, title };
   }
 
   // --- Lexical-native composer fill & send ---
@@ -584,7 +575,7 @@
     if (!inputEl) throw new Error('未找到聊天输入框');
 
     const ok = await fillPlainText(inputEl, '/compact', signal);
-    if (!ok) throw new Error('填入 /compact 失败');
+    if (!ok) throw new Error('填入原生大总结命令失败');
 
     let selected = false;
     for (let i = 0; i < 12; i++) {
@@ -630,7 +621,7 @@
   function hasPendingSubagentInView() {
     const bodyTail = (document.body?.innerText || '').slice(-1500);
     const startedSub = /Started\s+.*(幕后书记官|chronicler)|正在.*(后台|异步).*(存档|记账)/i.test(bodyTail);
-    const finishedSub = /(存档已完成|快照.*已保存|结账回执|随时可以执行\s*\/compact|已落盘)/i.test(bodyTail);
+    const finishedSub = /(已存档|存档已完成|快照.*已保存|结账回执|随时可以执行\s*\/compact|已落盘)/i.test(bodyTail);
     return startedSub && !finishedSub;
   }
 
@@ -643,7 +634,7 @@
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
       const snap = readTokenSnapshot();
       if (targetCid && snap.cid && snap.cid !== targetCid) {
-        throw new Error('已切换对话，中止自动总结');
+        throw new Error('已切换对话，中止当前操作');
       }
       if (snap.generating) {
         sawRunning = true;
@@ -658,7 +649,7 @@
         const archiveConfirmed =
           waitForArchive &&
           latestResp !== initialLastResp &&
-          /(存档已完成|快照.*已保存|结账回执|随时可以执行\s*\/compact|已落盘|存档.*完成)/i.test(latestResp);
+          /(已存档|存档已完成|快照.*已保存|结账回执|随时可以执行\s*\/compact|已落盘|存档.*完成)/i.test(latestResp);
         if (!idleSince) idleSince = Date.now();
         const needIdleMs = archiveConfirmed ? 2000 : waitForArchive ? 6000 : 2200;
         if (Date.now() - idleSince >= needIdleMs) return true;
@@ -728,11 +719,9 @@
       if (withSave) {
         assertSameConvoAndIdle(snap.cid, isAuto);
         pipelineStage = 'saving';
-        reportStateToTop(compactAfter ? '正在自动存档，完成后自动执行 /compact…' : '正在发送存档指令…');
+        reportStateToTop(compactAfter ? '正在发送存档指令，完成后自动触发原生大总结…' : '正在发送存档指令…');
 
-        const cmdText = compactAfter
-          ? (prefs.saveCommand || defaultPrefs().saveCommand)
-          : (prefs.saveOnlyCommand || defaultPrefs().saveOnlyCommand);
+        const cmdText = (prefs.saveCommand || DEFAULT_SAVE_COMMAND).trim() || DEFAULT_SAVE_COMMAND;
         const ok = await fillPlainText(inputEl, cmdText, signal);
         if (!ok) throw new Error('填入存档指令失败');
         await sleep(120, signal);
@@ -740,24 +729,24 @@
         await sendComposer(inputEl, signal);
 
         const done = await waitForTurnComplete(snap.cid, signal, 300000, true);
-        if (!done) throw new Error(compactAfter ? '等待存档回复超时，已停止自动总结' : '等待存档回复超时');
+        if (!done) throw new Error(compactAfter ? '等待存档回复超时，已停止自动压缩' : '等待存档回复超时');
         if (!compactAfter) {
-          reportStateToTop('存档已完成，可直接开新对话续档啦');
+          reportStateToTop('存档已完成，可点击「复制续档指令」去新窗口');
           return;
         }
         await sleep(1500, signal);
       }
 
       if (!compactAfter) return;
-      assertSameConvoAndIdle(snap.cid, true);
+      assertSameConvoAndIdle(snap.cid, isAuto);
       pipelineStage = 'compacting';
-      reportStateToTop('正在自动发送 /compact…');
+      reportStateToTop('正在发送原生大总结…');
 
       await sendSlashCompact(prefs.compactGuide, signal);
-      reportStateToTop('已自动触发 /compact 总结');
+      reportStateToTop('已发送原生大总结');
     } catch (err) {
       if (err && err.name === 'AbortError') return;
-      reportStateToTop(`自动总结已停：${err?.message || '未知错误'}`);
+      reportStateToTop(`操作已停止：${err?.message || '未知错误'}`);
     } finally {
       if (pipelineAbort === controller) pipelineAbort = null;
       pipelineStage = '';
@@ -773,11 +762,11 @@
     reportStateToTop();
   }
 
-  function startCountdownBanner(snap, cfg) {
+  function startCountdownBanner(snap) {
     if (pipelineStage || pipelineAbort) return;
     const sec = Math.max(0, Number(prefs.countdownSec ?? 5));
     if (sec === 0) {
-      executePipeline({ withSave: prefs.saveBeforeCompact, isAuto: true });
+      executePipeline({ withSave: prefs.saveBeforeCompact, compactAfter: true, isAuto: true });
       return;
     }
     pipelineStage = 'countdown';
@@ -788,14 +777,14 @@
     countdownTimer = setInterval(() => {
       const cur = readTokenSnapshot();
       if (cur.cid !== pipelineCid || cur.generating || Date.now() - lastUserTypingAt < 3000) {
-        abortPipeline('已暂停本次自动总结');
+        abortPipeline('已暂停本次自动处理');
         return;
       }
       countdownRemain -= 1;
       if (countdownRemain <= 0) {
         clearCountdown();
         pipelineStage = '';
-        executePipeline({ withSave: prefs.saveBeforeCompact, isAuto: true });
+        executePipeline({ withSave: prefs.saveBeforeCompact, compactAfter: true, isAuto: true });
       } else {
         reportStateToTop();
       }
@@ -806,15 +795,14 @@
     const hasChat = Boolean(getComposerInput());
     if (!hasChat) return;
     const snap = readTokenSnapshot();
-    const detectedProfileId = detectProfileInFrame();
     postToTop({
       type: 'agy-ac-state',
       frameId: FRAME_ID,
       cid: snap.cid,
+      title: snap.title,
       used: snap.used,
       maxCtx: snap.maxCtx,
       generating: snap.generating,
-      detectedProfileId,
       pipelineStage,
       countdownRemain,
       toastMsg,
@@ -832,7 +820,7 @@
       lastSeenCid = snap.cid;
       lastBusyAt = Date.now();
       if (pipelineStage || pipelineAbort) {
-        abortPipeline('已切换对话，自动总结已中止');
+        abortPipeline('已切换对话，已取消上一对话操作');
       }
       reportStateToTop();
       return;
@@ -851,10 +839,8 @@
 
     reportStateToTop();
 
-    const detectedProfileId = detectProfileInFrame();
-    const cfg = resolveConfig(snap.cid, snap.maxCtx, detectedProfileId);
+    const cfg = resolveConfig(snap.cid, snap.maxCtx);
 
-    // 若水位已下降（例如刚手动 /compact 或推迟了阈值），自动收起非侵入提醒卡
     if (pipelineStage === 'notify' && snap.used < cfg.threshold) {
       pipelineStage = '';
       pipelineCid = '';
@@ -889,7 +875,7 @@
 
     if (wantAuto) {
       if (Date.now() - lastUserTypingAt < 3500 || !isComposerEmpty(inputEl)) return;
-      startCountdownBanner(snap, cfg);
+      startCountdownBanner(snap);
     } else {
       openWatermarkAlert(snap);
     }
@@ -909,19 +895,20 @@
   setTimeout(tickChatFrame, 700);
 
   // =========================================================
-  // PART 2: 顶层 UI 帧（Shadow DOM · 无描边 · 跟随 oat-cream 皮肤 + 手机倒计时弹窗）
+  // PART 2: 顶层 UI 帧（Shadow DOM · 自动联动 oat-cream 皮肤色板）
   // =========================================================
   let shadowRoot, hostEl, pillEl, dotEl, pillTextEl, panelEl, alertBannerEl, toastEl;
   let toastTimer = null;
   let panelOpen = false;
+  let foldOpen = false;
   let qrDockActive = false;
   let lastActionTs = 0;
   let liveInfo = {
     cid: '',
+    title: '',
     used: 0,
     maxCtx: 512000,
     generating: false,
-    detectedProfileId: '',
     pipelineStage: '',
     countdownRemain: 0,
   };
@@ -935,6 +922,62 @@
     try { window.postMessage(msg, '*'); } catch {}
   }
 
+  async function copyTextToClipboard(text) {
+    const val = String(text || '');
+    if (!val) return false;
+    try {
+      if (typeof GM_setClipboard === 'function') {
+        GM_setClipboard(val, 'text');
+        return true;
+      }
+    } catch {}
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(val);
+        return true;
+      }
+    } catch {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = val;
+      ta.setAttribute('readonly', 'readonly');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      ta.style.pointerEvents = 'none';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return Boolean(ok);
+    } catch {
+      return false;
+    }
+  }
+
+  function getCurrentTitleForResume() {
+    const fromState = cleanTitleText(liveInfo.title);
+    if (fromState && /RP-/.test(fromState)) return fromState;
+    const fromTop = readTitleFromDocument();
+    if (fromTop && /RP-/.test(fromTop)) return fromTop;
+    return fromState || fromTop || '';
+  }
+
+  async function handleCopyResumeCommand() {
+    const title = getCurrentTitleForResume();
+    if (!title) {
+      await copyTextToClipboard('续玩 ');
+      showToast('未读取到对话标题，已复制「续玩 」前缀');
+      return;
+    }
+    const text = /^续玩\s/.test(title) ? title : `续玩 ${title}`;
+    const ok = await copyTextToClipboard(text);
+    if (ok) {
+      showToast(`已复制：${text}`);
+    } else {
+      showToast('复制失败，请检查浏览器剪贴板权限');
+    }
+  }
+
   function computeShimmerState(used, threshold, stage) {
     if (stage === 'notify' || stage === 'countdown' || stage === 'saving' || stage === 'compacting') return 'reached';
     if (!threshold || used <= 0) return '';
@@ -946,30 +989,26 @@
 
   function registerToQrDock() {
     if (!IS_TOP) return;
-    const cfg = resolveConfig(liveInfo.cid, liveInfo.maxCtx, liveInfo.detectedProfileId);
+    const cfg = resolveConfig(liveInfo.cid, liveInfo.maxCtx);
     const shimmer = computeShimmerState(liveInfo.used, cfg.threshold, liveInfo.pipelineStage);
     const label = liveInfo.pipelineStage === 'saving'
       ? '存档中'
       : liveInfo.pipelineStage === 'compacting'
-      ? '总结中'
+      ? '大总结中'
       : liveInfo.pipelineStage === 'countdown'
-      ? `总结 ${liveInfo.countdownRemain}s`
+      ? `自动 ${liveInfo.countdownRemain}s`
       : shimmer === 'reached'
       ? `到线 ${formatK(liveInfo.used)}`
-      : cfg.enabled
-      ? `自动 ${formatK(liveInfo.used)}/${formatK(cfg.threshold)}`
       : liveInfo.used > 0
-      ? `总结 ${formatK(liveInfo.used)}/${formatK(cfg.threshold)}`
-      : '总结';
+      ? `水位 ${formatK(liveInfo.used)}/${formatK(cfg.threshold)}`
+      : '水位';
     const msg = {
       type: 'agy-qr-dock-register',
       id: DOCK_ITEM_ID,
       label,
       title: shimmer === 'reached'
-        ? `已达建议水位（${formatK(liveInfo.used)}/${formatK(cfg.threshold)}），点此处理`
-        : cfg.enabled
-        ? `自动总结（本对话全自动 · ${formatK(liveInfo.used)}/${formatK(cfg.threshold)}）`
-        : `水位监测中（${formatK(liveInfo.used)}/${formatK(cfg.threshold)} · 到线自动流光弹窗）`,
+        ? `已达设定水位（${formatK(liveInfo.used)}/${formatK(cfg.threshold)}），点击处理`
+        : `缓存水位监测（${formatK(liveInfo.used)}/${formatK(cfg.threshold)}）`,
       order: 44,
       online: Boolean(cfg.enabled || prefs.notifyOnThreshold !== false || liveInfo.pipelineStage),
       badge: liveInfo.pipelineStage === 'countdown' ? liveInfo.countdownRemain : 0,
@@ -1013,7 +1052,7 @@
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
         font-size: 12px;
         line-height: 1.4;
-        color: var(--cream-text, #2e3236);
+        color: var(--cream-text, #26302c);
         -webkit-tap-highlight-color: transparent;
       }
       * {
@@ -1030,24 +1069,25 @@
         border-radius: 999px;
         cursor: pointer;
         touch-action: none;
-        background: var(--cream-panel-bg, var(--cream-popover, rgba(252, 249, 240, 0.96)));
-        color: var(--cream-text, #2e3236);
-        box-shadow: var(--cream-panel-shadow, 0 6px 18px rgba(0, 0, 0, 0.13));
+        background: var(--cream-popover, rgba(251, 252, 249, 0.96));
+        color: var(--cream-text, #26302c);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
         backdrop-filter: blur(12px);
         -webkit-backdrop-filter: blur(12px);
         font-size: 11.5px;
-        font-weight: 500;
+        font-weight: 550;
         user-select: none;
       }
       .ac-pill.shimmer-near {
-        background-image: linear-gradient(110deg, var(--cream-panel-bg, #fcf9f0) 0%, var(--cream-panel-bg, #fcf9f0) 24%, #fcf4ce 44%, #fffef5 52%, #fcf4ce 60%, var(--cream-panel-bg, #fcf9f0) 78%, var(--cream-panel-bg, #fcf9f0) 100%);
+        background-image: linear-gradient(110deg, var(--cream-popover, #fbfcf9) 0%, var(--cream-popover, #fbfcf9) 24%, #fcf4ce 44%, #fffef5 52%, #fcf4ce 60%, var(--cream-popover, #fbfcf9) 78%, var(--cream-popover, #fbfcf9) 100%);
         background-size: 260% 100%;
         animation: acShimmerFlow 3.2s linear infinite;
-        box-shadow: 0 4px 16px rgba(245, 211, 92, 0.28);
+        box-shadow: 0 4px 16px rgba(240, 211, 102, 0.28);
       }
       .ac-pill.shimmer-reached {
-        background-image: linear-gradient(110deg, var(--cream-panel-bg, #fcf9f0) 0%, #fdf4c6 26%, #fae384 44%, #fffef5 52%, #fae384 60%, #fdf4c6 78%, var(--cream-panel-bg, #fcf9f0) 100%);
+        background-image: linear-gradient(110deg, var(--cream-popover, #fbfcf9) 0%, #fdf4c6 26%, #fae384 44%, #fffef5 52%, #fae384 60%, #fdf4c6 78%, var(--cream-popover, #fbfcf9) 100%);
         background-size: 260% 100%;
+        color: #26302c;
         animation: acShimmerFlow 2.1s linear infinite, acGlowPulse 2.1s ease-in-out infinite;
         font-weight: 600;
       }
@@ -1056,20 +1096,20 @@
         100% { background-position: -40% 50%; }
       }
       @keyframes acGlowPulse {
-        0%, 100% { box-shadow: 0 4px 16px rgba(245, 211, 92, 0.34), 0 0 0 0 rgba(245, 211, 92, 0.2); }
-        50% { box-shadow: 0 6px 22px rgba(245, 211, 92, 0.56), 0 0 14px 2px rgba(250, 226, 128, 0.34); }
+        0%, 100% { box-shadow: 0 4px 16px rgba(240, 211, 102, 0.34), 0 0 0 0 rgba(240, 211, 102, 0.2); }
+        50% { box-shadow: 0 6px 22px rgba(240, 211, 102, 0.56), 0 0 14px 2px rgba(250, 226, 128, 0.34); }
       }
       .ac-dot {
         width: 7px;
         height: 7px;
         border-radius: 50%;
-        background: var(--cream-accent, #5a8f7b);
+        background: var(--cream-accent, #528974);
         flex-shrink: 0;
       }
       .ac-dot.off { background: rgba(130, 138, 145, 0.55); }
-      .ac-dot.near { background: #f0c94b; }
+      .ac-dot.near { background: #e8c44e; }
       .ac-dot.busy {
-        background: #f0c94b;
+        background: #e8c44e;
         animation: acPulse 1s ease-in-out infinite;
       }
       @keyframes acPulse {
@@ -1077,17 +1117,17 @@
         50% { transform: scale(1.38); opacity: 0.5; }
       }
 
-      /* 手机/桌面通用：即将总结倒计时弹窗（柔和无描边，跟随皮肤） */
+      /* 顶部到线提醒卡（自动联动 oat-cream 皮肤色板） */
       .ac-alert {
         position: fixed;
         left: 50%;
         top: calc(14px + env(safe-area-inset-top, 0px));
         transform: translateX(-50%) translateY(-14px);
         width: min(360px, calc(100vw - 24px));
-        padding: 13px 15px;
+        padding: 13px 14px;
         border-radius: 18px;
-        background: var(--cream-panel-bg, var(--cream-popover, rgba(253, 250, 242, 0.98)));
-        color: var(--cream-text, #2e3236);
+        background: var(--cream-popover, rgba(251, 252, 249, 0.98));
+        color: var(--cream-text, #26302c);
         box-shadow: 0 14px 36px rgba(0, 0, 0, 0.16);
         backdrop-filter: blur(16px);
         -webkit-backdrop-filter: blur(16px);
@@ -1111,59 +1151,68 @@
       .ac-alert-title {
         font-size: 13.5px;
         font-weight: 650;
+        color: var(--cream-strong, var(--cream-text, inherit));
       }
       .ac-alert-count {
         padding: 2px 9px;
         border-radius: 999px;
         font-size: 11.5px;
         font-weight: 650;
-        background: color-mix(in srgb, #e6b84c 28%, transparent);
+        background: rgba(240, 211, 102, 0.34);
         color: inherit;
         font-variant-numeric: tabular-nums;
+        white-space: nowrap;
       }
       .ac-alert-sub {
-        font-size: 12px;
-        opacity: 0.78;
+        font-size: 11.5px;
+        color: var(--cream-text-sub, var(--cream-text-muted, inherit));
+        opacity: 0.84;
       }
-      .ac-alert-btns {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 7px;
+      .ac-alert-grid-primary {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .ac-alert-grid-secondary {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
       }
       .ac-alert-btn {
-        flex: 1 1 42%;
         min-height: 34px;
-        padding: 0 10px;
+        padding: 0 6px;
         border-radius: 11px;
-        font-size: 12px;
+        font-size: 11.5px;
         font-weight: 600;
         cursor: pointer;
         background: color-mix(in srgb, currentColor 7%, transparent);
         color: inherit;
         white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .ac-alert-btn.primary {
-        background: color-mix(in srgb, var(--cream-accent, #5a8f7b) 24%, transparent);
+        background: var(--cream-accent-soft, color-mix(in srgb, var(--cream-accent, #528974) 24%, transparent));
       }
-      .ac-alert-btn.warn {
-        background: color-mix(in srgb, #f5d35c 36%, transparent);
+      .ac-alert-btn.soft {
+        background: color-mix(in srgb, var(--cream-accent, #528974) 13%, transparent);
       }
 
-      /* 设置浮层弹窗（手机自适应，留足空间绝不压住底部 QR 工具栏） */
+      /* 设置与快捷操作浮层（自适应手机/电脑宽度） */
       .ac-panel {
         position: fixed;
         right: 12px;
         bottom: calc(146px + env(safe-area-inset-bottom, 0px));
         width: min(352px, calc(100vw - 24px));
-        max-height: min(68dvh, 520px);
+        max-height: min(70dvh, 560px);
         display: none;
         flex-direction: column;
         gap: 10px;
         padding: 14px;
         border-radius: 18px;
-        background: var(--cream-panel-bg, var(--cream-popover, rgba(252, 250, 244, 0.98)));
-        color: var(--cream-text, #2e3236);
-        box-shadow: var(--cream-panel-shadow, 0 14px 38px rgba(0, 0, 0, 0.18));
+        background: var(--cream-popover, rgba(251, 252, 249, 0.98));
+        color: var(--cream-text, #26302c);
+        box-shadow: 0 14px 38px rgba(0, 0, 0, 0.18);
         backdrop-filter: blur(16px);
         -webkit-backdrop-filter: blur(16px);
         overflow-y: auto;
@@ -1179,6 +1228,7 @@
       .ac-title {
         font-size: 13.5px;
         font-weight: 650;
+        color: var(--cream-strong, var(--cream-text, inherit));
         display: flex;
         align-items: center;
         gap: 6px;
@@ -1187,8 +1237,9 @@
         padding: 2px 8px;
         border-radius: 999px;
         font-size: 10.5px;
-        font-weight: 500;
-        background: color-mix(in srgb, var(--cream-accent, #5a8f7b) 18%, transparent);
+        font-weight: 550;
+        background: var(--cream-accent-soft, color-mix(in srgb, var(--cream-accent, #528974) 18%, transparent));
+        color: var(--cream-text, inherit);
       }
       .ac-close {
         padding: 4px 10px;
@@ -1201,24 +1252,27 @@
       .ac-card {
         padding: 10px 12px;
         border-radius: 14px;
-        background: color-mix(in srgb, currentColor 5%, transparent);
+        background: var(--cream-pre-bg, color-mix(in srgb, currentColor 5%, transparent));
         display: flex;
         flex-direction: column;
-        gap: 7px;
+        gap: 8px;
       }
       .ac-meter-row {
         display: flex;
         align-items: baseline;
         justify-content: space-between;
+        gap: 8px;
       }
       .ac-meter-val {
         font-size: 15px;
         font-weight: 700;
+        color: var(--cream-strong, var(--cream-text, inherit));
         font-variant-numeric: tabular-nums;
       }
       .ac-sub {
         font-size: 11px;
-        opacity: 0.72;
+        color: var(--cream-text-sub, var(--cream-text-muted, inherit));
+        opacity: 0.78;
       }
       .ac-bar {
         width: 100%;
@@ -1230,10 +1284,59 @@
       .ac-bar-fill {
         height: 100%;
         border-radius: 999px;
-        background: var(--cream-accent, #5a8f7b);
+        background: var(--cream-accent, #528974);
         transition: width 0.25s ease;
       }
-      .ac-bar-fill.near { background: #e2b13c; }
+      .ac-bar-fill.near { background: #e4bd46; }
+      .ac-chips {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .ac-chip {
+        height: 30px;
+        padding: 0 6px;
+        border-radius: 10px;
+        font-size: 11.5px;
+        font-weight: 550;
+        cursor: pointer;
+        background: color-mix(in srgb, currentColor 7%, transparent);
+        color: inherit;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .ac-chip.active {
+        background: var(--cream-accent-soft, color-mix(in srgb, var(--cream-accent, #528974) 26%, transparent));
+        font-weight: 700;
+      }
+      .ac-input-row {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        flex-wrap: wrap;
+      }
+      .ac-num {
+        width: 72px;
+        height: 30px;
+        padding: 0 9px;
+        border-radius: 10px;
+        background: var(--cream-input-matte, var(--cream-canvas, rgba(255, 255, 255, 0.88)));
+        color: inherit;
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+      .ac-mini-btn {
+        height: 30px;
+        padding: 0 10px;
+        border-radius: 10px;
+        font-size: 11px;
+        font-weight: 550;
+        cursor: pointer;
+        background: color-mix(in srgb, currentColor 8%, transparent);
+        color: inherit;
+        margin-left: auto;
+        white-space: nowrap;
+      }
       .ac-row {
         display: flex;
         align-items: center;
@@ -1244,6 +1347,7 @@
         display: flex;
         flex-direction: column;
         gap: 1px;
+        min-width: 0;
       }
       .ac-row-title {
         font-size: 12.5px;
@@ -1267,85 +1371,91 @@
         width: 16px;
         height: 16px;
         border-radius: 50%;
-        background: var(--cream-canvas, #ffffff);
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+        background: #ffffff;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
         transition: transform 0.18s ease;
       }
-      .ac-switch.on { background: var(--cream-accent, #5a8f7b); }
+      .ac-switch.on { background: var(--cream-accent, #528974); }
       .ac-switch.on::after { transform: translateX(16px); }
-      .ac-chips {
-        display: flex;
-        flex-wrap: wrap;
+      .ac-actions-3 {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 6px;
       }
-      .ac-chip {
-        padding: 5px 10px;
-        border-radius: 999px;
-        font-size: 11px;
-        cursor: pointer;
-        background: color-mix(in srgb, currentColor 7%, transparent);
-        color: inherit;
-      }
-      .ac-chip.active {
-        background: color-mix(in srgb, #e6b84c 30%, transparent);
-        font-weight: 650;
-      }
-      .ac-input-row {
+      .ac-actions-1 {
         display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
-      }
-      .ac-num {
-        width: 78px;
-        height: 30px;
-        padding: 0 10px;
-        border-radius: 10px;
-        background: var(--cream-canvas, rgba(255, 255, 255, 0.86));
-        color: inherit;
-        font-size: 12px;
-        font-variant-numeric: tabular-nums;
-      }
-      .ac-textarea {
-        width: 100%;
-        min-height: 46px;
-        padding: 8px 10px;
-        border-radius: 11px;
-        background: var(--cream-canvas, rgba(255, 255, 255, 0.86));
-        color: inherit;
-        font-size: 11.5px;
-        resize: vertical;
-      }
-      .ac-actions {
-        display: flex;
-        gap: 8px;
       }
       .ac-btn {
-        flex: 1;
-        height: 34px;
+        min-height: 36px;
+        padding: 0 6px;
         border-radius: 11px;
-        font-size: 12px;
+        font-size: 11.5px;
         font-weight: 600;
         cursor: pointer;
         background: color-mix(in srgb, currentColor 8%, transparent);
         color: inherit;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
+      .ac-btn.full { width: 100%; }
       .ac-btn.primary {
-        background: color-mix(in srgb, var(--cream-accent, #5a8f7b) 24%, transparent);
+        background: var(--cream-accent-soft, color-mix(in srgb, var(--cream-accent, #528974) 24%, transparent));
+      }
+      .ac-btn.soft {
+        background: color-mix(in srgb, var(--cream-accent, #528974) 13%, transparent);
       }
       .ac-btn.warn {
-        background: color-mix(in srgb, #e6b84c 30%, transparent);
+        background: rgba(240, 211, 102, 0.34);
+      }
+      .ac-fold-toggle {
+        width: 100%;
+        padding: 7px 10px;
+        border-radius: 11px;
+        font-size: 11.5px;
+        font-weight: 550;
+        cursor: pointer;
+        background: var(--cream-pre-bg, color-mix(in srgb, currentColor 5%, transparent));
+        color: inherit;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .ac-fold-body {
+        display: none;
+        flex-direction: column;
+        gap: 9px;
+        padding: 10px;
+        border-radius: 13px;
+        background: var(--cream-pre-bg, color-mix(in srgb, currentColor 4%, transparent));
+      }
+      .ac-fold-body.open { display: flex; }
+      .ac-field-label {
+        font-size: 11px;
+        color: var(--cream-text-sub, var(--cream-text-muted, inherit));
+        opacity: 0.82;
+        margin-bottom: 3px;
+      }
+      .ac-textarea {
+        width: 100%;
+        min-height: 52px;
+        padding: 7px 9px;
+        border-radius: 10px;
+        background: var(--cream-input-matte, var(--cream-canvas, rgba(255, 255, 255, 0.88)));
+        color: inherit;
+        font-size: 11.5px;
+        resize: vertical;
       }
       .ac-toast {
         position: fixed;
         left: 50%;
         bottom: calc(146px + env(safe-area-inset-bottom, 0px));
         transform: translateX(-50%) translateY(8px);
-        max-width: min(340px, calc(100vw - 28px));
+        max-width: min(360px, calc(100vw - 28px));
         padding: 8px 14px;
         border-radius: 12px;
-        background: var(--cream-panel-bg, var(--cream-popover, rgba(252, 250, 244, 0.96)));
-        color: var(--cream-text, #2e3236);
+        background: var(--cream-popover, rgba(251, 252, 249, 0.96));
+        color: var(--cream-text, #26302c);
         box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
         font-size: 12px;
         opacity: 0;
@@ -1446,62 +1556,61 @@
       return;
     }
 
-    const cfg = resolveConfig(liveInfo.cid, liveInfo.maxCtx, liveInfo.detectedProfileId);
-    const name = cfg.profile ? cfg.profile.label : '当前对话';
+    const cfg = resolveConfig(liveInfo.cid, liveInfo.maxCtx);
     clearEl(alertBannerEl);
 
-    const head = document.createElement('div');
-    head.className = 'ac-alert-head';
-    const title = document.createElement('span');
-    title.className = 'ac-alert-title';
-    const badge = document.createElement('span');
-    badge.className = 'ac-alert-count';
-
-    const sub = document.createElement('div');
-    sub.className = 'ac-alert-sub';
+    const head = makeEl('div', 'ac-alert-head');
+    const title = makeEl('span', 'ac-alert-title');
+    const badge = makeEl('span', 'ac-alert-count');
+    const sub = makeEl('div', 'ac-alert-sub');
 
     if (stage === 'notify') {
-      title.textContent = `已达建议水位 · ${name}`;
+      title.textContent = '已达设定水位';
       badge.textContent = `${formatK(liveInfo.used)} / ${formatK(cfg.threshold)}`;
-      sub.textContent = '可直接一键整理，或先存档后开新对话（最省额度）；不点按钮绝不打断你继续聊';
+      sub.textContent = '建议先存档再去新窗口续档，或直接触发原生大总结';
     } else if (stage === 'countdown') {
-      title.textContent = `即将自动总结 · ${name}`;
+      title.textContent = '即将自动处理';
       badge.textContent = `${liveInfo.countdownRemain}s`;
-      sub.textContent = `当前 ${formatK(liveInfo.used)} / 阈值 ${formatK(cfg.threshold)}，倒计时结束后将${prefs.saveBeforeCompact ? '先存档再 /compact' : '直接执行 /compact'}`;
+      sub.textContent = `当前 ${formatK(liveInfo.used)} / 水位 ${formatK(cfg.threshold)}，倒计时结束后将${prefs.saveBeforeCompact ? '先存档再发送原生大总结' : '直接发送原生大总结'}`;
     } else if (stage === 'saving') {
-      title.textContent = `正在自动存档 · ${name}`;
+      title.textContent = '正在发送存档指令';
       badge.textContent = '存档中';
-      sub.textContent = '等待书记官落盘完成…';
+      sub.textContent = '等待落盘完成…';
     } else {
-      title.textContent = `正在执行 /compact · ${name}`;
-      badge.textContent = '步骤 2/2';
-      sub.textContent = '正在压缩上下文以恢复文风与注意力…';
+      title.textContent = '正在发送原生大总结';
+      badge.textContent = '压缩中';
+      sub.textContent = '正在触发系统自带压缩命令…';
     }
 
     head.append(title, badge);
     alertBannerEl.append(head, sub);
 
-    const btns = document.createElement('div');
-    btns.className = 'ac-alert-btns';
-
     if (stage === 'notify') {
-      const btnCompact = document.createElement('button');
-      btnCompact.className = 'ac-alert-btn primary';
-      btnCompact.textContent = '存档 + /compact';
-      btnCompact.addEventListener('click', () => {
-        sendCommandToChatFrames({ action: 'run-now', withSave: prefs.saveBeforeCompact, compactAfter: true });
-      });
+      const row1 = makeEl('div', 'ac-alert-grid-primary');
 
-      const btnSaveOnly = document.createElement('button');
-      btnSaveOnly.className = 'ac-alert-btn warn';
-      btnSaveOnly.textContent = '仅先存档（去新窗）';
-      btnSaveOnly.addEventListener('click', () => {
+      const btnSave = makeEl('button', 'ac-alert-btn primary', '发送存档指令');
+      btnSave.type = 'button';
+      btnSave.addEventListener('click', () => {
         sendCommandToChatFrames({ action: 'save-only' });
       });
 
-      const btnSnooze = document.createElement('button');
-      btnSnooze.className = 'ac-alert-btn';
-      btnSnooze.textContent = '推迟 +20K';
+      const btnResume = makeEl('button', 'ac-alert-btn soft', '复制续档指令');
+      btnResume.type = 'button';
+      btnResume.addEventListener('click', () => {
+        handleCopyResumeCommand();
+      });
+
+      const btnCompact = makeEl('button', 'ac-alert-btn', '发送原生大总结');
+      btnCompact.type = 'button';
+      btnCompact.addEventListener('click', () => {
+        sendCommandToChatFrames({ action: 'compact-only' });
+      });
+
+      row1.append(btnSave, btnResume, btnCompact);
+
+      const row2 = makeEl('div', 'ac-alert-grid-secondary');
+      const btnSnooze = makeEl('button', 'ac-alert-btn', '推迟 +20K');
+      btnSnooze.type = 'button';
       btnSnooze.addEventListener('click', () => {
         if (liveInfo.cid) {
           prefs.conversations[liveInfo.cid] = {
@@ -1513,25 +1622,24 @@
         sendCommandToChatFrames({ action: 'snooze', notice: '已推迟 +20K 再提醒' });
       });
 
-      const btnDismiss = document.createElement('button');
-      btnDismiss.className = 'ac-alert-btn';
-      btnDismiss.textContent = '忽略本次';
+      const btnDismiss = makeEl('button', 'ac-alert-btn', '忽略本次');
+      btnDismiss.type = 'button';
       btnDismiss.addEventListener('click', () => {
-        sendCommandToChatFrames({ action: 'dismiss', notice: '已收起提醒（QR 仍保持流光提示）' });
+        sendCommandToChatFrames({ action: 'dismiss', notice: '已收起本次提醒' });
       });
 
-      btns.append(btnCompact, btnSaveOnly, btnSnooze, btnDismiss);
+      row2.append(btnSnooze, btnDismiss);
+      alertBannerEl.append(row1, row2);
     } else if (stage === 'countdown') {
-      const btnNow = document.createElement('button');
-      btnNow.className = 'ac-alert-btn primary';
-      btnNow.textContent = '立即执行';
+      const row = makeEl('div', 'ac-alert-grid-primary');
+      const btnNow = makeEl('button', 'ac-alert-btn primary', '立即执行');
+      btnNow.type = 'button';
       btnNow.addEventListener('click', () => {
         sendCommandToChatFrames({ action: 'run-now', withSave: prefs.saveBeforeCompact, compactAfter: true });
       });
 
-      const btnSnooze = document.createElement('button');
-      btnSnooze.className = 'ac-alert-btn';
-      btnSnooze.textContent = '推迟 +20K';
+      const btnSnooze = makeEl('button', 'ac-alert-btn', '推迟 +20K');
+      btnSnooze.type = 'button';
       btnSnooze.addEventListener('click', () => {
         if (liveInfo.cid) {
           prefs.conversations[liveInfo.cid] = {
@@ -1543,31 +1651,29 @@
         sendCommandToChatFrames({ action: 'snooze', notice: '已推迟 +20K 再提醒' });
       });
 
-      const btnCancel = document.createElement('button');
-      btnCancel.className = 'ac-alert-btn warn';
-      btnCancel.textContent = '本次取消';
+      const btnCancel = makeEl('button', 'ac-alert-btn', '本次取消');
+      btnCancel.type = 'button';
       btnCancel.addEventListener('click', () => {
-        sendCommandToChatFrames({ action: 'dismiss', notice: '已取消本次自动总结' });
+        sendCommandToChatFrames({ action: 'dismiss', notice: '已取消本次自动处理' });
       });
 
-      btns.append(btnNow, btnSnooze, btnCancel);
+      row.append(btnNow, btnSnooze, btnCancel);
+      alertBannerEl.appendChild(row);
     } else {
-      const btnStop = document.createElement('button');
-      btnStop.className = 'ac-alert-btn warn';
-      btnStop.textContent = '取消后续操作';
+      const btnStop = makeEl('button', 'ac-alert-btn', '取消当前操作');
+      btnStop.type = 'button';
       btnStop.addEventListener('click', () => {
-        sendCommandToChatFrames({ action: 'abort', notice: '已中止自动总结' });
+        sendCommandToChatFrames({ action: 'abort', notice: '已中止当前操作' });
       });
-      btns.appendChild(btnStop);
+      alertBannerEl.appendChild(btnStop);
     }
 
-    alertBannerEl.appendChild(btns);
     alertBannerEl.classList.add('open');
   }
 
   function updatePillAndDock() {
     if (!pillEl || !dotEl || !pillTextEl) return;
-    const cfg = resolveConfig(liveInfo.cid, liveInfo.maxCtx, liveInfo.detectedProfileId);
+    const cfg = resolveConfig(liveInfo.cid, liveInfo.maxCtx);
     const shimmer = computeShimmerState(liveInfo.used, cfg.threshold, liveInfo.pipelineStage);
 
     pillEl.classList.toggle('shimmer-near', shimmer === 'near');
@@ -1585,17 +1691,15 @@
         : '');
 
     if (liveInfo.pipelineStage === 'countdown') {
-      pillTextEl.textContent = `即将总结 ${liveInfo.countdownRemain}s`;
+      pillTextEl.textContent = `自动处理 ${liveInfo.countdownRemain}s`;
     } else if (liveInfo.pipelineStage === 'saving') {
-      pillTextEl.textContent = '自动存档中…';
+      pillTextEl.textContent = '存档中…';
     } else if (liveInfo.pipelineStage === 'compacting') {
-      pillTextEl.textContent = '自动总结中…';
+      pillTextEl.textContent = '大总结中…';
     } else if (shimmer === 'reached') {
-      pillTextEl.textContent = `已到线 ${formatK(liveInfo.used)}/${formatK(cfg.threshold)}`;
-    } else if (cfg.enabled) {
-      pillTextEl.textContent = `自动 ${formatK(liveInfo.used)}/${formatK(cfg.threshold)}`;
+      pillTextEl.textContent = `到线 ${formatK(liveInfo.used)}/${formatK(cfg.threshold)}`;
     } else {
-      pillTextEl.textContent = `总结 ${formatK(liveInfo.used)}/${formatK(cfg.threshold)}`;
+      pillTextEl.textContent = `水位 ${formatK(liveInfo.used)}/${formatK(cfg.threshold)}`;
     }
 
     renderAlertBanner();
@@ -1603,20 +1707,42 @@
     syncFabVisibility();
   }
 
+  function applyThresholdToCurrentConvo(cid, nextTokens) {
+    const val = clampThreshold(nextTokens);
+    if (!cid) {
+      prefs.defaultThreshold = val;
+      savePrefs(true);
+      updatePillAndDock();
+      renderPanel();
+      return;
+    }
+    const isSameAsDefault = val === clampThreshold(prefs.defaultThreshold || DEFAULT_THRESHOLD);
+    prefs.conversations[cid] = {
+      ...(prefs.conversations[cid] || {}),
+      mode: isSameAsDefault ? 'default' : 'manual',
+      manualThreshold: val,
+      snoozeUntilTokens: 0,
+    };
+    savePrefs(true);
+    updatePillAndDock();
+    renderPanel();
+  }
+
   function renderPanel() {
     if (!panelEl) return;
     const cid = liveInfo.cid;
-    const cfg = resolveConfig(cid, liveInfo.maxCtx, liveInfo.detectedProfileId);
+    const cfg = resolveConfig(cid, liveInfo.maxCtx);
     const pct = Math.min(100, Math.round((liveInfo.used / Math.max(1, cfg.threshold)) * 100));
+    const isSameAsDefault = cfg.baseThreshold === cfg.globalDefault;
 
     clearEl(panelEl);
 
-    // Head (pure DOM, zero innerHTML for Trusted Types CSP)
+    // 标题栏
     const head = makeEl('div', 'ac-head');
     const titleWrap = makeEl('div', 'ac-title');
     titleWrap.append(
-      document.createTextNode('自动总结 '),
-      makeEl('span', 'ac-badge', cfg.isManual ? '手动' : '开局自动算')
+      document.createTextNode('缓存水位 '),
+      makeEl('span', 'ac-badge', isSameAsDefault ? `默认 ${formatK(cfg.globalDefault)}` : '本对话自定义')
     );
     const closeBtn = makeEl('button', 'ac-close', '收起');
     closeBtn.type = 'button';
@@ -1624,24 +1750,72 @@
     head.append(titleWrap, closeBtn);
     panelEl.appendChild(head);
 
-    // Meter card
+    // 进度卡
     const meter = makeEl('div', 'ac-card');
     const meterRow = makeEl('div', 'ac-meter-row');
     meterRow.append(
       makeEl('span', 'ac-meter-val', `${formatK(liveInfo.used)} / ${formatK(cfg.threshold)}`),
-      makeEl('span', 'ac-sub', `窗口 ${formatK(liveInfo.maxCtx)} · ${pct}%`)
+      makeEl('span', 'ac-sub', `上限 ${formatK(liveInfo.maxCtx)} · ${pct}%${cfg.snoozed ? ' · 已推迟' : ''}`)
     );
     const bar = makeEl('div', 'ac-bar');
     const barFill = makeEl('div', `ac-bar-fill${pct >= 85 ? ' near' : ''}`);
     barFill.style.width = `${pct}%`;
     bar.appendChild(barFill);
-    const reasonEl = makeEl('div', 'ac-sub', `${cfg.reason}${cfg.snoozed ? '（已临时推迟）' : ''}`);
-    meter.append(meterRow, bar, reasonEl);
+    meter.append(meterRow, bar);
     panelEl.appendChild(meter);
 
-    // Switch 0: global default-on watermark alert + QR shimmer
+    // 水位档位卡
+    const levelCard = makeEl('div', 'ac-card');
+    levelCard.appendChild(makeEl('div', 'ac-sub', '提醒水位（默认 180K，可点选或输入任意数值）'));
+
+    const chips = makeEl('div', 'ac-chips');
+    for (const val of QUICK_THRESHOLDS) {
+      const chip = makeEl('button', `ac-chip${cfg.baseThreshold === val ? ' active' : ''}`, formatK(val));
+      chip.type = 'button';
+      chip.addEventListener('click', () => applyThresholdToCurrentConvo(cid, val));
+      chips.appendChild(chip);
+    }
+    levelCard.appendChild(chips);
+
+    const inputRow = makeEl('div', 'ac-input-row');
+    inputRow.appendChild(makeEl('span', 'ac-sub', '自选(K)'));
+
+    const numInput = document.createElement('input');
+    numInput.type = 'number';
+    numInput.min = String(MIN_THRESHOLD / 1000);
+    numInput.max = String(MAX_THRESHOLD / 1000);
+    numInput.step = '5';
+    numInput.className = 'ac-num';
+    numInput.value = String(Math.round(cfg.baseThreshold / 1000));
+    numInput.addEventListener('change', () => {
+      const k = Math.max(MIN_THRESHOLD / 1000, Math.min(MAX_THRESHOLD / 1000, Number(numInput.value) || 180));
+      applyThresholdToCurrentConvo(cid, k * 1000);
+    });
+
+    const setDefBtn = makeEl('button', 'ac-mini-btn', isSameAsDefault ? '已是全局默认' : '设为全局默认');
+    setDefBtn.type = 'button';
+    setDefBtn.addEventListener('click', () => {
+      prefs.defaultThreshold = cfg.baseThreshold;
+      if (cid && prefs.conversations[cid]) {
+        prefs.conversations[cid] = {
+          ...prefs.conversations[cid],
+          mode: 'default',
+          manualThreshold: cfg.baseThreshold,
+        };
+      }
+      savePrefs(true);
+      updatePillAndDock();
+      renderPanel();
+      showToast(`全局默认水位已设为 ${formatK(prefs.defaultThreshold)}`);
+    });
+
+    inputRow.append(numInput, setDefBtn);
+    levelCard.appendChild(inputRow);
+    panelEl.appendChild(levelCard);
+
+    // 核心提醒开关
     panelEl.appendChild(
-      makeSwitchRow('到水位线弹窗提醒（默认开）', '免手动点胶囊：临近流光、到线弹窗给一键按钮', prefs.notifyOnThreshold !== false, () => {
+      makeSwitchRow('到线时弹窗提醒', '临近流光提示，到线弹出顶部快捷卡片', prefs.notifyOnThreshold !== false, () => {
         prefs.notifyOnThreshold = prefs.notifyOnThreshold === false;
         savePrefs(true);
         updatePillAndDock();
@@ -1649,9 +1823,61 @@
       })
     );
 
-    // Switch 1: per-conversation full-auto opt-in
-    panelEl.appendChild(
-      makeSwitchRow('本对话到线后全自动执行', '开启后倒计时结束直接自动存档 + /compact', cfg.enabled, () => {
+    // 三大快捷按钮
+    if (liveInfo.pipelineStage && liveInfo.pipelineStage !== 'notify') {
+      const actions = makeEl('div', 'ac-actions-1');
+      const btnStop = makeEl('button', 'ac-btn warn full', '取消当前操作');
+      btnStop.type = 'button';
+      btnStop.addEventListener('click', () => {
+        sendCommandToChatFrames({ action: 'abort', notice: '已取消当前操作' });
+        setPanelOpen(false);
+      });
+      actions.appendChild(btnStop);
+      panelEl.appendChild(actions);
+    } else {
+      const actions = makeEl('div', 'ac-actions-3');
+
+      const btnSave = makeEl('button', 'ac-btn primary', '发送存档指令');
+      btnSave.type = 'button';
+      btnSave.addEventListener('click', () => {
+        setPanelOpen(false);
+        setTimeout(() => sendCommandToChatFrames({ action: 'save-only' }), 100);
+      });
+
+      const btnResume = makeEl('button', 'ac-btn soft', '复制续档指令');
+      btnResume.type = 'button';
+      btnResume.addEventListener('click', () => {
+        handleCopyResumeCommand();
+      });
+
+      const btnCompact = makeEl('button', 'ac-btn', '发送原生大总结');
+      btnCompact.type = 'button';
+      btnCompact.addEventListener('click', () => {
+        setPanelOpen(false);
+        setTimeout(() => sendCommandToChatFrames({ action: 'compact-only' }), 100);
+      });
+
+      actions.append(btnSave, btnResume, btnCompact);
+      panelEl.appendChild(actions);
+    }
+
+    // 折叠区：指令模板与更多设置
+    const foldToggle = makeEl('button', 'ac-fold-toggle');
+    foldToggle.type = 'button';
+    foldToggle.append(
+      document.createTextNode('指令模板与更多设置'),
+      makeEl('span', '', foldOpen ? '收起 ▴' : '展开 ▾')
+    );
+    foldToggle.addEventListener('click', () => {
+      foldOpen = !foldOpen;
+      renderPanel();
+    });
+    panelEl.appendChild(foldToggle);
+
+    const foldBody = makeEl('div', `ac-fold-body${foldOpen ? ' open' : ''}`);
+
+    foldBody.appendChild(
+      makeSwitchRow('本对话到线后自动先存档再压缩', '仅作用于本对话，默认关闭', cfg.enabled, () => {
         if (!cid) return showToast('请先进入一个对话页面');
         prefs.conversations[cid] = { ...(prefs.conversations[cid] || {}), enabled: !cfg.enabled };
         savePrefs(true);
@@ -1660,142 +1886,38 @@
       })
     );
 
-    // Switch 2: save before compact
-    panelEl.appendChild(
-      makeSwitchRow('先存档再总结', '自动发提醒并存档，完成后再发 /compact', prefs.saveBeforeCompact, () => {
-        prefs.saveBeforeCompact = !prefs.saveBeforeCompact;
-        savePrefs(true);
-        renderPanel();
-      })
-    );
-
-    // Switch 3: mobile/desktop countdown popup toggle
-    panelEl.appendChild(
-      makeSwitchRow('总结前弹 5 秒倒计时提醒卡', '关掉则达到阈值后直接静默执行', prefs.countdownSec > 0, () => {
+    foldBody.appendChild(
+      makeSwitchRow('自动执行前弹 5 秒倒计时', '关掉则在全自动开启时直接执行', prefs.countdownSec > 0, () => {
         prefs.countdownSec = prefs.countdownSec > 0 ? 0 : 5;
         savePrefs(true);
         renderPanel();
       })
     );
 
-    // Profile chips & calculator
-    const profCard = document.createElement('div');
-    profCard.className = 'ac-card';
-    const profLabel = document.createElement('div');
-    profLabel.className = 'ac-sub';
-    profLabel.textContent = '周目档位（按当前窗口自动缩放，也可点选或自定义）';
-    profCard.appendChild(profLabel);
-
-    const chips = document.createElement('div');
-    chips.className = 'ac-chips';
-
-    const autoChip = document.createElement('button');
-    autoChip.className = `ac-chip ${!cfg.isManual && !(prefs.conversations[cid]?.profileId) ? 'active' : ''}`;
-    autoChip.textContent = '自动识别';
-    autoChip.addEventListener('click', () => {
-      if (!cid) return;
-      prefs.conversations[cid] = { ...(prefs.conversations[cid] || {}), mode: 'auto', profileId: '', snoozeUntilTokens: 0 };
-      savePrefs(true);
-      updatePillAndDock();
-      renderPanel();
-    });
-    chips.appendChild(autoChip);
-
-    for (const p of BUILTIN_PROFILES) {
-      const scaled = scaleThreshold(p.threshold512K, liveInfo.maxCtx, p.rehydrateFloor);
-      const chip = document.createElement('button');
-      const isSel = !cfg.isManual && prefs.conversations[cid]?.profileId === p.id;
-      chip.className = `ac-chip ${isSel ? 'active' : ''}`;
-      chip.textContent = `${p.label} ${formatK(scaled)}`;
-      chip.addEventListener('click', () => {
-        if (!cid) return;
-        prefs.conversations[cid] = { ...(prefs.conversations[cid] || {}), mode: 'auto', profileId: p.id, snoozeUntilTokens: 0 };
-        savePrefs(true);
-        updatePillAndDock();
-        renderPanel();
-      });
-      chips.appendChild(chip);
-    }
-    profCard.appendChild(chips);
-
-    // Quick new-campaign calculator chips
-    const calcRow = document.createElement('div');
-    calcRow.className = 'ac-input-row';
-    const numLabel = document.createElement('span');
-    numLabel.className = 'ac-sub';
-    numLabel.textContent = '自定义(K)：';
-    const numInput = document.createElement('input');
-    numInput.type = 'number';
-    numInput.min = '35';
-    numInput.max = '450';
-    numInput.step = '5';
-    numInput.className = 'ac-num';
-    numInput.value = String(Math.round(cfg.baseThreshold / 1000));
-    numInput.addEventListener('change', () => {
-      if (!cid) return;
-      const k = Math.max(35, Math.min(450, Number(numInput.value) || 120));
-      prefs.conversations[cid] = { ...(prefs.conversations[cid] || {}), mode: 'manual', manualThreshold: k * 1000, snoozeUntilTokens: 0 };
-      savePrefs(true);
-      updatePillAndDock();
-      renderPanel();
-    });
-
-    const btnCalcHuge = document.createElement('button');
-    btnCalcHuge.className = 'ac-chip';
-    btnCalcHuge.textContent = `超大书算(${formatK(computeCustomThreshold({ maxCtx: liveInfo.maxCtx, wbSize: 'huge', hasStrict: true }))})`;
-    btnCalcHuge.addEventListener('click', () => {
-      if (!cid) return;
-      const val = computeCustomThreshold({ maxCtx: liveInfo.maxCtx, wbSize: 'huge', hasStrict: true });
-      prefs.conversations[cid] = { ...(prefs.conversations[cid] || {}), mode: 'manual', manualThreshold: val, snoozeUntilTokens: 0 };
-      savePrefs(true);
-      updatePillAndDock();
-      renderPanel();
-    });
-    calcRow.append(numLabel, numInput, btnCalcHuge);
-    profCard.appendChild(calcRow);
-    panelEl.appendChild(profCard);
-
-    // Compact guide textarea
-    const guide = document.createElement('textarea');
-    guide.className = 'ac-textarea';
-    guide.placeholder = '可选：/compact 附带提示词（留空则使用默认压缩）';
-    guide.value = prefs.compactGuide || '';
-    guide.addEventListener('change', () => {
-      prefs.compactGuide = guide.value.trim();
+    const saveWrap = document.createElement('div');
+    saveWrap.appendChild(makeEl('div', 'ac-field-label', '存档指令内容'));
+    const saveArea = makeEl('textarea', 'ac-textarea');
+    saveArea.value = prefs.saveCommand || DEFAULT_SAVE_COMMAND;
+    saveArea.addEventListener('change', () => {
+      prefs.saveCommand = saveArea.value.trim() || DEFAULT_SAVE_COMMAND;
       savePrefs(true);
     });
-    panelEl.appendChild(guide);
+    saveWrap.appendChild(saveArea);
+    foldBody.appendChild(saveWrap);
 
-    // Bottom action buttons
-    const actions = document.createElement('div');
-    actions.className = 'ac-actions';
-    if (liveInfo.pipelineStage) {
-      const btnStop = document.createElement('button');
-      btnStop.className = 'ac-btn warn';
-      btnStop.textContent = '取消当前自动总结';
-      btnStop.addEventListener('click', () => {
-        sendCommandToChatFrames({ action: 'abort', notice: '已取消自动总结' });
-        setPanelOpen(false);
-      });
-      actions.appendChild(btnStop);
-    } else {
-      const btnSave = document.createElement('button');
-      btnSave.className = 'ac-btn primary';
-      btnSave.textContent = '先存档并总结';
-      btnSave.addEventListener('click', () => {
-        setPanelOpen(false);
-        setTimeout(() => sendCommandToChatFrames({ action: 'run-now', withSave: true }), 120);
-      });
-      const btnOnly = document.createElement('button');
-      btnOnly.className = 'ac-btn';
-      btnOnly.textContent = '仅立即总结';
-      btnOnly.addEventListener('click', () => {
-        setPanelOpen(false);
-        setTimeout(() => sendCommandToChatFrames({ action: 'run-now', withSave: false }), 120);
-      });
-      actions.append(btnSave, btnOnly);
-    }
-    panelEl.appendChild(actions);
+    const guideWrap = document.createElement('div');
+    guideWrap.appendChild(makeEl('div', 'ac-field-label', '原生大总结附带提示词（留空则走系统默认）'));
+    const guideArea = makeEl('textarea', 'ac-textarea');
+    guideArea.placeholder = '可选，留空直接发送原生大总结';
+    guideArea.value = prefs.compactGuide || '';
+    guideArea.addEventListener('change', () => {
+      prefs.compactGuide = guideArea.value.trim();
+      savePrefs(true);
+    });
+    guideWrap.appendChild(guideArea);
+    foldBody.appendChild(guideWrap);
+
+    panelEl.appendChild(foldBody);
   }
 
   function mountUI() {
@@ -1810,23 +1932,16 @@
     style.textContent = getShadowCss();
     shadowRoot.appendChild(style);
 
-    alertBannerEl = document.createElement('div');
-    alertBannerEl.className = 'ac-alert';
+    alertBannerEl = makeEl('div', 'ac-alert');
+    panelEl = makeEl('div', 'ac-panel');
 
-    panelEl = document.createElement('div');
-    panelEl.className = 'ac-panel';
-
-    pillEl = document.createElement('button');
+    pillEl = makeEl('button', 'ac-pill');
     pillEl.type = 'button';
-    pillEl.className = 'ac-pill';
-    dotEl = document.createElement('span');
-    dotEl.className = 'ac-dot off';
-    pillTextEl = document.createElement('span');
-    pillTextEl.textContent = '总结·关';
+    dotEl = makeEl('span', 'ac-dot off');
+    pillTextEl = makeEl('span', '', '水位');
     pillEl.append(dotEl, pillTextEl);
 
-    toastEl = document.createElement('div');
-    toastEl.className = 'ac-toast';
+    toastEl = makeEl('div', 'ac-toast');
 
     shadowRoot.append(alertBannerEl, panelEl, pillEl, toastEl);
     document.body.appendChild(hostEl);
@@ -1843,11 +1958,7 @@
     if (!data || typeof data !== 'object') return;
 
     if (data.type === 'agy-ac-sync-prefs' && data.prefs) {
-      prefs = {
-        ...defaultPrefs(),
-        ...data.prefs,
-        conversations: data.prefs.conversations && typeof data.prefs.conversations === 'object' ? data.prefs.conversations : {},
-      };
+      prefs = normalizePrefs(data.prefs);
       if (IS_TOP) {
         updatePillAndDock();
         if (panelOpen) renderPanel();
@@ -1868,6 +1979,8 @@
         abortPipeline(data.notice || '');
       } else if (data.action === 'save-only') {
         executePipeline({ withSave: true, compactAfter: false, isAuto: false });
+      } else if (data.action === 'compact-only') {
+        executePipeline({ withSave: false, compactAfter: true, isAuto: false });
       } else if (data.action === 'run-now') {
         executePipeline({ withSave: Boolean(data.withSave), compactAfter: data.compactAfter !== false, isAuto: false });
       }
@@ -1877,12 +1990,14 @@
     if (!IS_TOP) return;
 
     if (data.type === 'agy-ac-state') {
+      const nextCid = data.cid || liveInfo.cid;
+      const cidChanged = Boolean(data.cid && liveInfo.cid && data.cid !== liveInfo.cid);
       liveInfo = {
-        cid: data.cid || liveInfo.cid,
+        cid: nextCid,
+        title: cidChanged ? (data.title || '') : (data.title || liveInfo.title),
         used: Number(data.used || 0),
         maxCtx: Number(data.maxCtx || 512000),
         generating: Boolean(data.generating),
-        detectedProfileId: data.detectedProfileId || '',
         pipelineStage: data.pipelineStage || '',
         countdownRemain: Number(data.countdownRemain || 0),
       };
@@ -1936,7 +2051,7 @@
 
     try {
       if (typeof GM_registerMenuCommand === 'function') {
-        GM_registerMenuCommand('打开/关闭 自动总结面板', () => setPanelOpen(!panelOpen));
+        GM_registerMenuCommand('打开/关闭 缓存水位面板', () => setPanelOpen(!panelOpen));
       }
     } catch {}
   }

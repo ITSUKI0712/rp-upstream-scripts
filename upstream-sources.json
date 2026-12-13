@@ -1,6 +1,6 @@
 {
     "repo":  "ITSUKI0712/rp-upstream-scripts",
-    "syncedAt":  "2026-12-13T23:01:21.394Z",
+    "syncedAt":  "2026-12-13T23:28:10.123Z",
     "scripts":  [
                     {
                         "name":  "oat-cream.user.js",
@@ -31,9 +31,9 @@
                         "name":  "agy-auto-compact.user.js",
                         "gistId":  "712983709d1c630709f0e0aed0dce505",
                         "gistUrl":  "https://gist.github.com/Anyno001/712983709d1c630709f0e0aed0dce505",
-                        "version":  "1.0.4",
-                        "syncedAt":  "2026-12-13T23:01:21.394Z",
-                        "sha256":  "3fd4177c3e98d19b0f35b693939a352d424673632f0ea01db91551dd9833be41",
+                        "version":  "1.0.5",
+                        "syncedAt":  "2026-12-13T23:28:10.123Z",
+                        "sha256":  "3ef5acd22772059996e13eabb312b0432cf9fc89f79177f6b7622315c5ebea4e",
                         "upstreamVersion":  "1.0.4"
                     }
                 ]
