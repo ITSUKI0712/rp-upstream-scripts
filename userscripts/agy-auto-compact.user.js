@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Antigravity Auto Compact (反重力缓存水位提醒)
 // @namespace    https://gist.github.com/Anyno001/712983709d1c630709f0e0aed0dce505
-// @version      1.0.5
-// @description  适配 Agy-RP 的网页/手机端缓存水位监测与快捷操作脚本：默认 180K 水位（支持快捷切换、自选输入与全局默认），自动跟随 oat-cream 皮肤主题与 QR 输入框工具栏，提供「发送存档指令」「复制续档指令」「发送原生大总结」一键快捷操作。
+// @version      1.0.6
+// @description  适配 Agy-RP 的网页/手机端缓存水位监测与快捷操作脚本：默认 180K 水位（支持快捷切换、自选输入与全局默认），默认流光提示不弹窗（可随时开启弹窗），自动跟随 oat-cream 皮肤主题与 QR 输入框工具栏，提供「发送存档指令」「复制续档指令」「发送原生大总结」一键快捷操作。
 // @author       Antigravity Auto Compact (Agy-RP Edition)
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/agy-auto-compact.user.js
 // @downloadURL  https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/agy-auto-compact.user.js
@@ -67,9 +67,9 @@
 
   function defaultPrefs() {
     return {
-      version: 2,
+      version: 3,
       defaultThreshold: DEFAULT_THRESHOLD,
-      notifyOnThreshold: true,
+      notifyOnThreshold: false,
       saveBeforeCompact: true,
       countdownSec: 5,
       saveCommand: DEFAULT_SAVE_COMMAND,
@@ -106,10 +106,13 @@
   function normalizePrefs(raw) {
     const base = defaultPrefs();
     if (!raw || typeof raw !== 'object') return base;
+    const rawVer = Number(raw.version || 0);
     const merged = {
       ...base,
       ...raw,
+      version: 3,
       defaultThreshold: clampThreshold(raw.defaultThreshold || DEFAULT_THRESHOLD),
+      notifyOnThreshold: rawVer < 3 ? false : Boolean(raw.notifyOnThreshold),
       conversations: raw.conversations && typeof raw.conversations === 'object' ? raw.conversations : {},
     };
     if (!merged.saveCommand || LEGACY_SAVE_COMMANDS.has(merged.saveCommand)) {
@@ -123,18 +126,32 @@
   }
 
   let prefs = loadPrefs();
+  let prefsRevision = 1;
+  const knownChatFrames = new Set();
+  const frameSyncedRev = new Map();
 
   function savePrefs(broadcast = true) {
+    prefs.version = 3;
+    prefsRevision += 1;
     gmSetJson(STORAGE_KEY, prefs);
     if (broadcast) broadcastPrefs();
   }
 
   function broadcastPrefs() {
-    const msg = { type: 'agy-ac-sync-prefs', prefs };
+    const msg = { type: 'agy-ac-sync-prefs', prefs, rev: prefsRevision };
     if (IS_TOP) {
       const frames = document.querySelectorAll('iframe');
       for (const f of frames) {
         try { f.contentWindow?.postMessage(msg, '*'); } catch {}
+      }
+      for (const win of Array.from(knownChatFrames)) {
+        try {
+          if (!win || win.closed) {
+            knownChatFrames.delete(win);
+            continue;
+          }
+          win.postMessage(msg, '*');
+        } catch {}
       }
     }
     try { window.postMessage(msg, '*'); } catch {}
@@ -841,7 +858,7 @@
 
     const cfg = resolveConfig(snap.cid, snap.maxCtx);
 
-    if (pipelineStage === 'notify' && snap.used < cfg.threshold) {
+    if (pipelineStage === 'notify' && (snap.used < cfg.threshold || !prefs.notifyOnThreshold)) {
       pipelineStage = '';
       pipelineCid = '';
       reportStateToTop();
@@ -851,7 +868,7 @@
     if (snap.used <= 0) return;
 
     const wantAuto = cfg.enabled;
-    const wantNotify = prefs.notifyOnThreshold !== false;
+    const wantNotify = Boolean(prefs.notifyOnThreshold);
     if (!wantAuto && !wantNotify) return;
 
     let st = convoLockMap.get(snap.cid);
@@ -915,9 +932,28 @@
 
   function sendCommandToChatFrames(cmd) {
     const msg = { type: 'agy-ac-cmd', ...cmd };
+    const sent = new Set();
     const frames = document.querySelectorAll('iframe');
     for (const f of frames) {
-      try { f.contentWindow?.postMessage(msg, '*'); } catch {}
+      try {
+        const cw = f.contentWindow;
+        if (cw && !sent.has(cw)) {
+          sent.add(cw);
+          cw.postMessage(msg, '*');
+        }
+      } catch {}
+    }
+    for (const win of Array.from(knownChatFrames)) {
+      try {
+        if (!win || win.closed) {
+          knownChatFrames.delete(win);
+          continue;
+        }
+        if (!sent.has(win)) {
+          sent.add(win);
+          win.postMessage(msg, '*');
+        }
+      } catch {}
     }
     try { window.postMessage(msg, '*'); } catch {}
   }
@@ -1010,7 +1046,7 @@
         ? `已达设定水位（${formatK(liveInfo.used)}/${formatK(cfg.threshold)}），点击处理`
         : `缓存水位监测（${formatK(liveInfo.used)}/${formatK(cfg.threshold)}）`,
       order: 44,
-      online: Boolean(cfg.enabled || prefs.notifyOnThreshold !== false || liveInfo.pipelineStage),
+      online: Boolean(cfg.enabled || prefs.notifyOnThreshold || liveInfo.pipelineStage),
       badge: liveInfo.pipelineStage === 'countdown' ? liveInfo.countdownRemain : 0,
       icon: 'stage',
       shimmer,
@@ -1551,6 +1587,10 @@
   function renderAlertBanner() {
     if (!alertBannerEl) return;
     const stage = liveInfo.pipelineStage;
+    if (stage === 'notify' && !prefs.notifyOnThreshold) {
+      alertBannerEl.classList.remove('open');
+      return;
+    }
     if (stage !== 'notify' && stage !== 'countdown' && stage !== 'saving' && stage !== 'compacting') {
       alertBannerEl.classList.remove('open');
       return;
@@ -1686,7 +1726,7 @@
         ? ' busy'
         : shimmer === 'near'
         ? ' near'
-        : !cfg.enabled && prefs.notifyOnThreshold === false
+        : !cfg.enabled && !prefs.notifyOnThreshold
         ? ' off'
         : '');
 
@@ -1815,8 +1855,12 @@
 
     // 核心提醒开关
     panelEl.appendChild(
-      makeSwitchRow('到线时弹窗提醒', '临近流光提示，到线弹出顶部快捷卡片', prefs.notifyOnThreshold !== false, () => {
-        prefs.notifyOnThreshold = prefs.notifyOnThreshold === false;
+      makeSwitchRow('到线时弹窗提醒', '关闭时仅流光提示，开启后到线弹出顶部卡片', Boolean(prefs.notifyOnThreshold), () => {
+        prefs.notifyOnThreshold = !prefs.notifyOnThreshold;
+        if (!prefs.notifyOnThreshold && liveInfo.pipelineStage === 'notify') {
+          liveInfo.pipelineStage = '';
+          sendCommandToChatFrames({ action: 'dismiss' });
+        }
         savePrefs(true);
         updatePillAndDock();
         renderPanel();
@@ -1959,7 +2003,15 @@
 
     if (data.type === 'agy-ac-sync-prefs' && data.prefs) {
       prefs = normalizePrefs(data.prefs);
+      if (!prefs.notifyOnThreshold && pipelineStage === 'notify') {
+        pipelineStage = '';
+        pipelineCid = '';
+        reportStateToTop();
+      }
       if (IS_TOP) {
+        if (!prefs.notifyOnThreshold && liveInfo.pipelineStage === 'notify') {
+          liveInfo.pipelineStage = '';
+        }
         updatePillAndDock();
         if (panelOpen) renderPanel();
       }
@@ -1990,20 +2042,37 @@
     if (!IS_TOP) return;
 
     if (data.type === 'agy-ac-state') {
+      if (e.source && e.source !== window && e.source !== PAGE_WIN) {
+        knownChatFrames.add(e.source);
+        const fKey = data.frameId || 'sub';
+        if (frameSyncedRev.get(fKey) !== prefsRevision) {
+          frameSyncedRev.set(fKey, prefsRevision);
+          try { e.source.postMessage({ type: 'agy-ac-sync-prefs', prefs, rev: prefsRevision }, '*'); } catch {}
+        }
+      }
       const nextCid = data.cid || liveInfo.cid;
       const cidChanged = Boolean(data.cid && liveInfo.cid && data.cid !== liveInfo.cid);
+      const nextStage = (data.pipelineStage === 'notify' && !prefs.notifyOnThreshold) ? '' : (data.pipelineStage || '');
+      const changed =
+        nextCid !== liveInfo.cid ||
+        Number(data.used || 0) !== liveInfo.used ||
+        Number(data.maxCtx || 512000) !== liveInfo.maxCtx ||
+        nextStage !== liveInfo.pipelineStage ||
+        Number(data.countdownRemain || 0) !== liveInfo.countdownRemain;
       liveInfo = {
         cid: nextCid,
         title: cidChanged ? (data.title || '') : (data.title || liveInfo.title),
         used: Number(data.used || 0),
         maxCtx: Number(data.maxCtx || 512000),
         generating: Boolean(data.generating),
-        pipelineStage: data.pipelineStage || '',
+        pipelineStage: nextStage,
         countdownRemain: Number(data.countdownRemain || 0),
       };
       if (data.toastMsg) showToast(data.toastMsg);
       updatePillAndDock();
-      if (panelOpen) renderPanel();
+      const activeTag = shadowRoot?.activeElement?.tagName;
+      const editingInPanel = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
+      if (panelOpen && changed && !editingInPanel) renderPanel();
       return;
     }
 
@@ -2030,6 +2099,29 @@
   if (HAS_UNSAFE_WIN) {
     try { PAGE_WIN.addEventListener('message', handleMessage); } catch {}
   }
+
+  try {
+    if (typeof GM_addValueChangeListener === 'function') {
+      GM_addValueChangeListener(STORAGE_KEY, (_name, _oldVal, newVal) => {
+        try {
+          const parsed = typeof newVal === 'string' ? JSON.parse(newVal) : newVal;
+          prefs = normalizePrefs(parsed);
+          if (!prefs.notifyOnThreshold && pipelineStage === 'notify') {
+            pipelineStage = '';
+            pipelineCid = '';
+            reportStateToTop();
+          }
+          if (IS_TOP) {
+            if (!prefs.notifyOnThreshold && liveInfo.pipelineStage === 'notify') {
+              liveInfo.pipelineStage = '';
+            }
+            updatePillAndDock();
+            if (panelOpen) renderPanel();
+          }
+        } catch {}
+      });
+    }
+  } catch {}
 
   if (IS_TOP) {
     mountUI();

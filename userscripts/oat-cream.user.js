@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Oat Cream Reader (燕麦鼠尾草阅读样式)
 // @namespace    https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60
-// @version      0.9.8.2
+// @version      0.9.8.3
 // @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 羊皮手记 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑丝绒九套主题，支持 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、字号全局/仅对话切换、弹窗底色保护、台词高亮与 MCP 跑团面板联动
 // @author       Custom Cream UI
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
@@ -27,7 +27,7 @@
 
   const IS_TOP = window.top === window.self;
   const IS_MCP_APP_FRAME = /\.scf\.usercontent\.goog$/i.test(location.host || '');
-  const SCRIPT_VERSION = '0.9.3';
+  const SCRIPT_VERSION = '0.9.8.3';
   const QR_DOCK_ID = 'agy-cream-qr-dock';
   const FRAME_ID = IS_TOP ? 'top' : `sub_${Math.random().toString(36).slice(2, 7)}`;
   const PAGE_WIN = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
@@ -2943,6 +2943,9 @@
     }
 
     if (IS_TOP && data.type === 'agy-qr-dock-action' && data.id === 'cream') {
+      const now = Date.now();
+      if (now - lastDockActionTs < 120) return;
+      lastDockActionTs = now;
       panelOpen = data.action === 'open' ? true : (data.action === 'close' ? false : !panelOpen);
       renderSwitcherUI();
       return;
@@ -3510,7 +3513,7 @@
     try { if (window !== PAGE_WIN) window.postMessage(payload, '*'); } catch { /* ignore */ }
   }
 
-  function applyTheme() {
+  function applyTheme(opts = null) {
     if (IS_MCP_APP_FRAME) {
       // MCP App 沙箱子域名专用轻桥接：绝不注入工作台样式污染小手机/骰盘，仅在首帧锁色并直推主题包
       ensureMeta();
@@ -3571,7 +3574,10 @@
     }
     if (IS_TOP) {
       if (prefs.dockMode !== 'composer') topDockActive = false;
-      renderSwitcherUI();
+      const keepOpenPanel = Boolean(opts && opts.preservePanel && panelOpen && document.getElementById('agy-cream-panel'));
+      if (!keepOpenPanel) {
+        renderSwitcherUI();
+      }
     }
   }
 
@@ -3622,6 +3628,7 @@
   // =========================================================
   let panelOpen = false;
   let lastTapAt = 0;
+  let lastDockActionTs = 0;
   let lastUiError = null;
 
   function updatePrefs(patch) {
@@ -4424,7 +4431,10 @@
         footRow
       ]);
 
+      const prevPanel = document.getElementById('agy-cream-panel');
+      const prevScrollTop = prevPanel ? prevPanel.scrollTop : 0;
       host.replaceChildren(backdrop, fab, panel);
+      if (panelOpen && prevScrollTop > 0) panel.scrollTop = prevScrollTop;
       lastUiError = null;
     } catch (err) {
       lastUiError = String(err && err.message ? err.message : err);
@@ -4878,10 +4888,11 @@
   }, { once: true });
 
   // 切标签页 / 切对话 / 手机切后台回来时自动重新拉齐最新配置并锁色，防切页回退变黑或卡旧色
-  const onPageWake = () => {
+  const onPageWake = (ev) => {
     if (document.hidden) return;
-    syncPrefsFromStorage();
-    applyTheme();
+    const changed = syncPrefsFromStorage();
+    const preservePanel = Boolean(IS_TOP && panelOpen && !changed && (!ev || ev.type === 'focus'));
+    applyTheme(preservePanel ? { preservePanel: true } : null);
     if (IS_MCP_APP_FRAME) {
       setTimeout(() => {
         syncPrefsFromStorage();

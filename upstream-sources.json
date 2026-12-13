@@ -1,15 +1,15 @@
 {
     "repo":  "ITSUKI0712/rp-upstream-scripts",
-    "syncedAt":  "2026-12-13T23:28:10.123Z",
+    "syncedAt":  "2026-12-13T23:56:00.196Z",
     "scripts":  [
                     {
                         "name":  "oat-cream.user.js",
                         "gistId":  "57d299c690dca93dd410b5dc75b1fe60",
                         "gistUrl":  "https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60",
                         "upstreamVersion":  "0.9.8",
-                        "version":  "0.9.8.2",
-                        "syncedAt":  "2026-12-11T01:37:17.402Z",
-                        "sha256":  "664c6dfc5099347551550b75e4e47e0c68a31b05be33fda5b6c1ade27a879758"
+                        "version":  "0.9.8.3",
+                        "syncedAt":  "2026-12-13T23:56:00.196Z",
+                        "sha256":  "414a2a0220ed4b0aa307164bd38c827393d4f1226fc2e637ad6a14a70188eb0b"
                     },
                     {
                         "name":  "igs-stage-mobile.user.js",
@@ -31,9 +31,9 @@
                         "name":  "agy-auto-compact.user.js",
                         "gistId":  "712983709d1c630709f0e0aed0dce505",
                         "gistUrl":  "https://gist.github.com/Anyno001/712983709d1c630709f0e0aed0dce505",
-                        "version":  "1.0.5",
-                        "syncedAt":  "2026-12-13T23:28:10.123Z",
-                        "sha256":  "3ef5acd22772059996e13eabb312b0432cf9fc89f79177f6b7622315c5ebea4e",
+                        "version":  "1.0.6",
+                        "syncedAt":  "2026-12-13T23:56:00.196Z",
+                        "sha256":  "b5357daa4eeba0ed8484f060835e011c3ed0e50d5ad89e8d3ff7e8a6eb886081",
                         "upstreamVersion":  "1.0.4"
                     }
                 ]
