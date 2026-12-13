@@ -4,8 +4,8 @@
 // @version      1.0.4
 // @description  适配手机/网页端 Antigravity 的自动总结脚本：Shadow DOM 样式隔离、无描边跟随 oat-cream 皮肤色板、无缝接入输入框 QR 工具栏；开局按 Prompt Cache 缓存折算最优模型自动算好阈值，临近/到达水位线自动让 QR 工具栏按钮与胶囊变流光，并默认在到达水位线时弹出柔和提醒卡（支持一键存档+/compact、仅先存档去开新窗、推迟或忽略），无需每次开新对话手动点胶囊。
 // @author       Antigravity Auto Compact
-// @updateURL    https://gist.github.com/Anyno001/712983709d1c630709f0e0aed0dce505/raw/agy-auto-compact.user.js
-// @downloadURL  https://gist.github.com/Anyno001/712983709d1c630709f0e0aed0dce505/raw/agy-auto-compact.user.js
+// @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/agy-auto-compact.user.js
+// @downloadURL  https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/agy-auto-compact.user.js
 // @match        https://antigravity.google/*
 // @match        https://*.antigravity.google/*
 // @match        https://antigravity.google.com/*
