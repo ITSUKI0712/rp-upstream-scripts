@@ -1,15 +1,15 @@
 {
     "repo":  "ITSUKI0712/rp-upstream-scripts",
-    "syncedAt":  "2026-12-13T23:56:00.196Z",
+    "syncedAt":  "2026-12-14T00:02:36.705Z",
     "scripts":  [
                     {
                         "name":  "oat-cream.user.js",
                         "gistId":  "57d299c690dca93dd410b5dc75b1fe60",
                         "gistUrl":  "https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60",
                         "upstreamVersion":  "0.9.8",
-                        "version":  "0.9.8.3",
-                        "syncedAt":  "2026-12-13T23:56:00.196Z",
-                        "sha256":  "414a2a0220ed4b0aa307164bd38c827393d4f1226fc2e637ad6a14a70188eb0b"
+                        "version":  "0.9.8.4",
+                        "syncedAt":  "2026-12-14T00:02:36.705Z",
+                        "sha256":  "d9e9053cd7087931fb7e2ff47f535cdf2ffc428ade3b06b4cdbe78900aefa2d9"
                     },
                     {
                         "name":  "igs-stage-mobile.user.js",

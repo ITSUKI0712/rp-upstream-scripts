@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Oat Cream Reader (燕麦鼠尾草阅读样式)
 // @namespace    https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60
-// @version      0.9.8.3
+// @version      0.9.8.4
 // @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 羊皮手记 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑丝绒九套主题，支持 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、字号全局/仅对话切换、弹窗底色保护、台词高亮与 MCP 跑团面板联动
 // @author       Custom Cream UI
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
@@ -27,7 +27,7 @@
 
   const IS_TOP = window.top === window.self;
   const IS_MCP_APP_FRAME = /\.scf\.usercontent\.goog$/i.test(location.host || '');
-  const SCRIPT_VERSION = '0.9.8.3';
+  const SCRIPT_VERSION = '0.9.8.4';
   const QR_DOCK_ID = 'agy-cream-qr-dock';
   const FRAME_ID = IS_TOP ? 'top' : `sub_${Math.random().toString(36).slice(2, 7)}`;
   const PAGE_WIN = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
@@ -1348,10 +1348,7 @@
           background-color: transparent !important;
           background-image: none !important;
         }
-        body > *:not(#${BG_LAYER_ID}) {
-          position: relative;
-          z-index: 1;
-        }
+        /* 严禁覆写 body > * 的 position/z-index，避免将原生 fixed 模态弹窗/遮罩打回文档流底部 */
         /* 确保对话流清晰可读，顶部/底部栏略带磨砂 */
         header:not([role="dialog"] *, [role="alertdialog"] *, [aria-modal="true"] *),
         [role="banner"]:not([role="dialog"] *, [role="alertdialog"] *, [aria-modal="true"] *) {
@@ -1781,7 +1778,7 @@
       #${BG_LAYER_ID} {
         position: fixed !important;
         inset: 0 !important;
-        z-index: 0 !important;
+        z-index: -1 !important;
         pointer-events: none !important;
         background-color: ${t.canvas} !important;
         ${hasBgImg
