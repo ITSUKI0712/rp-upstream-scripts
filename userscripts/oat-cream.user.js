@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Oat Cream Reader (燕麦鼠尾草阅读样式)
 // @namespace    https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60
-// @version      0.9.8.4
+// @version      0.9.8.5
 // @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 羊皮手记 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑丝绒九套主题，支持 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、字号全局/仅对话切换、弹窗底色保护、台词高亮与 MCP 跑团面板联动
 // @author       Custom Cream UI
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
@@ -27,7 +27,7 @@
 
   const IS_TOP = window.top === window.self;
   const IS_MCP_APP_FRAME = /\.scf\.usercontent\.goog$/i.test(location.host || '');
-  const SCRIPT_VERSION = '0.9.8.4';
+  const SCRIPT_VERSION = '0.9.8.5';
   const QR_DOCK_ID = 'agy-cream-qr-dock';
   const FRAME_ID = IS_TOP ? 'top' : `sub_${Math.random().toString(36).slice(2, 7)}`;
   const PAGE_WIN = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
@@ -427,6 +427,8 @@
     paperGrain: true,
     showFab: true,
     dockMode: 'composer',       // 'composer' (酒馆 QR 风输入框顶栏) | 'fab' (右侧悬浮球)
+    dockPinnedIds: ['auto-compact'], // 收起工具栏时留在外面的按钮 ID 列表
+    dockCollapsed: false,       // 记住工具栏收起/展开状态
     fabTop: 64,
     veilLevel: 'mid'            // 'clear' (0.60) | 'mid' (0.78) | 'soft' (0.89)
   };
@@ -466,6 +468,14 @@
       if (!VEIL_MAP[merged.veilLevel]) merged.veilLevel = 'mid';
       if (!['off', 'theme', 'cinnabar'].includes(merged.dialogueHighlight)) merged.dialogueHighlight = 'theme';
       if (!['composer', 'fab'].includes(merged.dockMode)) merged.dockMode = 'composer';
+      if (Array.isArray(parsed.dockPinnedIds)) {
+        merged.dockPinnedIds = Array.from(new Set(
+          parsed.dockPinnedIds.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim())
+        ));
+      } else {
+        merged.dockPinnedIds = [...DEFAULT_PREFS.dockPinnedIds];
+      }
+      merged.dockCollapsed = !!merged.dockCollapsed;
       if (typeof merged.fontSize !== 'number' || !Number.isFinite(merged.fontSize)) merged.fontSize = DEFAULT_PREFS.fontSize;
       merged.fontSize = Math.round(Math.max(9, Math.min(32, merged.fontSize)) * 10) / 10;
       if (!['global', 'chat'].includes(merged.fontScope)) merged.fontScope = DEFAULT_PREFS.fontScope;
@@ -484,7 +494,16 @@
     const keys = Object.keys(DEFAULT_PREFS);
     for (let i = 0; i < keys.length; i++) {
       const k = keys[i];
-      if (a[k] !== b[k]) return false;
+      const av = a[k];
+      const bv = b[k];
+      if (Array.isArray(av) || Array.isArray(bv)) {
+        if (!Array.isArray(av) || !Array.isArray(bv) || av.length !== bv.length) return false;
+        for (let j = 0; j < av.length; j++) {
+          if (av[j] !== bv[j]) return false;
+        }
+      } else if (av !== bv) {
+        return false;
+      }
     }
     return true;
   }
@@ -2693,7 +2712,10 @@
       enabled: !!prefs.enabled,
       themeId: t.id,
       mode: t.mode,
-      prefs: { ...prefs },
+      prefs: {
+        ...prefs,
+        dockPinnedIds: Array.isArray(prefs.dockPinnedIds) ? [...prefs.dockPinnedIds] : []
+      },
       bgSig: getImgSig(customBg),
       headerSig: getImgSig(customHeader),
       paperbookBgSig: getImgSig(paperbookBg),
@@ -2944,11 +2966,55 @@
       if (now - lastDockActionTs < 120) return;
       lastDockActionTs = now;
       panelOpen = data.action === 'open' ? true : (data.action === 'close' ? false : !panelOpen);
+      if (panelOpen) requestSubframeDockItems();
       renderSwitcherUI();
       return;
     }
 
+    if (IS_TOP && data.type === 'agy-qr-dock-collapsed') {
+      const nextCollapsed = Boolean(data.collapsed);
+      if (prefs.dockCollapsed !== nextCollapsed) {
+        prefs = normalizePrefs({ ...prefs, dockCollapsed: nextCollapsed });
+        lastAppliedSyncTs = Date.now();
+        savePrefs(prefs);
+      }
+      return;
+    }
+
+    if (IS_TOP && data.type === 'agy-qr-dock-items' && Array.isArray(data.items)) {
+      let changed = false;
+      for (const it of data.items) {
+        if (!it || !it.id) continue;
+        const idKey = String(it.id);
+        const prev = topDockItems.get(idKey);
+        const nextRec = {
+          id: idKey,
+          label: String(it.label || idKey),
+          order: typeof it.order === 'number' ? it.order : 50
+        };
+        if (!prev || prev.label !== nextRec.label || prev.order !== nextRec.order) {
+          topDockItems.set(idKey, nextRec);
+          changed = true;
+        }
+      }
+      if (changed && panelOpen) renderSwitcherUI();
+      return;
+    }
+
     if (IS_TOP && data.type === 'agy-qr-dock-register') {
+      if (data.id) {
+        const idKey = String(data.id);
+        const prev = topDockItems.get(idKey);
+        const nextRec = {
+          id: idKey,
+          label: String(data.label || idKey),
+          order: typeof data.order === 'number' ? data.order : 50
+        };
+        if (!prev || prev.label !== nextRec.label || prev.order !== nextRec.order) {
+          topDockItems.set(idKey, nextRec);
+          if (panelOpen) renderSwitcherUI();
+        }
+      }
       // 顶层脚本发给 window 的注册消息，接力转发给工作台子帧的 QR 栏
       for (const { el } of collectAllIframes(document)) {
         try {
@@ -2974,14 +3040,18 @@
         shimmer: shimmerMode
       });
       renderQrDock();
-      if (isNew && prefs.dockMode === 'composer' && prefs.showFab && findComposerAnchor()) {
-        postDockStatusToTop(true);
+      if (isNew) {
+        postDockItemsToTop();
+        if (prefs.dockMode === 'composer' && prefs.showFab && findComposerAnchor()) {
+          postDockStatusToTop(true);
+        }
       }
       return;
     }
 
     if (!IS_TOP && !IS_MCP_APP_FRAME && data.type === 'agy-qr-dock-query') {
       postDockStatusToTop(prefs.dockMode === 'composer' && prefs.showFab && !!findComposerAnchor(), true);
+      postDockItemsToTop();
       return;
     }
 
@@ -3141,17 +3211,84 @@
   }
 
   // =========================================================
-  // 酒馆 QR 风输入框统一工具栏（自动收纳 皮肤 / IGS / 天音小手机，零正文遮挡）
+  // 酒馆 QR 风输入框统一工具栏（支持自由勾选外显与收纳，零正文遮挡）
   // =========================================================
   let topDockActive = false;
-  let qrDockCollapsed = false;
   let qrDockObserverStarted = false;
   let qrDockResizeObs = null;
   let qrDockTrackedEl = null;
   let lastPostedDockActive = null;
   let lastQrDockSig = '';
   let lastQrDockPosKey = '';
-  const qrDockExternalItems = new Map(); // id -> { id, label, order, online, badge, icon }
+  const qrDockExternalItems = new Map(); // 子帧实时注册项: id -> { id, label, order, online, badge, icon, shimmer }
+  const topDockItems = new Map();        // 顶层设置面板清单: id -> { id, label, order }
+
+  function shouldHideDockDot(id) {
+    return id === 'word-rewrite' || id === 'auto-compact';
+  }
+
+  function getDockDisplayLabel(id, rawLabel) {
+    const text = String(rawLabel || id || '').trim();
+    if (id === 'word-rewrite') return '净词';
+    if (id === 'auto-compact') {
+      if (text === '水位') return '0K/180K';
+      return text.replace(/^(?:水位|到线)\s+/, '');
+    }
+    return text || String(id || '');
+  }
+
+  function getDockShortName(id, rawLabel) {
+    const known = {
+      cream: '皮肤',
+      'auto-compact': '水位',
+      'word-rewrite': '净词',
+      'story-platform': '月台',
+      'story-platform-tts': '朗读',
+      igs: 'IGS'
+    };
+    if (known[id]) return known[id];
+    const clean = String(rawLabel || id || '').trim().split(/[·\s]/)[0];
+    return clean || String(id || '');
+  }
+
+  function postDockItemsToTop() {
+    if (IS_TOP || IS_MCP_APP_FRAME) return;
+    try {
+      if (window.top && window.top !== window) {
+        const items = Array.from(qrDockExternalItems.values())
+          .sort((a, b) => (a.order || 50) - (b.order || 50))
+          .map((it) => ({ id: it.id, label: it.label, order: it.order }));
+        window.top.postMessage({ type: 'agy-qr-dock-items', items }, '*');
+      }
+    } catch { /* ignore */ }
+  }
+
+  function requestSubframeDockItems() {
+    if (!IS_TOP) return;
+    for (const { el } of collectAllIframes(document)) {
+      try {
+        const cw = el.contentWindow;
+        if (cw && cw !== window && cw !== PAGE_WIN) {
+          cw.postMessage({ type: 'agy-qr-dock-query' }, '*');
+        }
+      } catch { /* ignore */ }
+    }
+  }
+
+  function setQrDockCollapsed(next) {
+    const val = Boolean(next);
+    if (prefs.dockCollapsed !== val) {
+      prefs = normalizePrefs({ ...prefs, dockCollapsed: val });
+      lastAppliedSyncTs = Date.now();
+      savePrefs(prefs);
+    }
+    try {
+      if (!IS_TOP && window.top && window.top !== window) {
+        window.top.postMessage({ type: 'agy-qr-dock-collapsed', collapsed: val }, '*');
+      }
+    } catch { /* ignore */ }
+    renderQrDock();
+  }
 
   function postDockStatusToTop(active, force) {
     if (IS_TOP || IS_MCP_APP_FRAME) return;
@@ -3228,10 +3365,21 @@
     }
 
     const externals = Array.from(qrDockExternalItems.values()).sort((a, b) => (a.order || 50) - (b.order || 50));
+    const pinnedList = Array.isArray(prefs.dockPinnedIds) ? prefs.dockPinnedIds : [];
+    const pinnedSet = new Set(pinnedList);
+    const allEntries = [
+      { id: 'cream', isSkin: true, order: 0, label: '皮肤', title: '打开皮肤与排版面板', badge: 0, shimmer: '' },
+      ...externals
+    ];
+    const pinnedEntries = allEntries.filter((it) => pinnedSet.has(it.id));
+    const collapsedEntries = allEntries.filter((it) => !pinnedSet.has(it.id));
+    const effectiveCollapsed = Boolean(prefs.dockCollapsed) && collapsedEntries.length > 0;
+
     const sig = [
       prefs.enabled ? '1' : '0',
       prefs.theme,
-      qrDockCollapsed ? '1' : '0',
+      effectiveCollapsed ? '1' : '0',
+      pinnedList.join(','),
       externals.map((it) => `${it.id}|${it.label}|${it.title || ''}|${it.order}|${it.online ? 1 : 0}|${it.badge || 0}|${it.icon || ''}|${it.shimmer || ''}`).join(';')
     ].join('::');
 
@@ -3339,16 +3487,80 @@
       'forced-color-adjust:none !important'
     ].join(';');
 
+    const buildEntryBtn = (entry) => {
+      if (entry.isSkin) {
+        return makeEl('button', pillCss, {
+          type: 'button',
+          title: '打开皮肤与排版面板',
+          onclick: (e) => {
+            e.stopPropagation();
+            try { window.top.postMessage({ type: 'agy-qr-dock-action', id: 'cream', action: 'toggle' }, '*'); } catch { /* ignore */ }
+          }
+        }, [
+          makeSvg(prefs.enabled ? t.iconType : 'pause', 11, prefs.enabled ? t.accent : t.textMuted),
+          makeEl('span', `color:${t.text} !important;background:transparent !important;`, { text: '皮肤' })
+        ]);
+      }
+
+      const inner = [];
+      const hideDot = shouldHideDockDot(entry.id);
+      if (entry.icon === 'phone') {
+        inner.push(makeSvg('phone', 11, t.accent));
+      } else if (entry.icon === 'stage' && !hideDot) {
+        const dotColor = entry.shimmer === 'reached' ? '#f0c438' : (entry.shimmer === 'near' ? '#f2cc4d' : (entry.online ? '#2e8b57' : t.textMuted));
+        inner.push(makeEl('span', `width:6px !important;height:6px !important;border-radius:50% !important;background:${dotColor} !important;display:inline-block !important;flex-shrink:0 !important;`));
+      }
+      const displayLabel = getDockDisplayLabel(entry.id, entry.label);
+      inner.push(makeEl('span', `color:${t.text} !important;background:transparent !important;`, { text: displayLabel }));
+      if (entry.icon === 'phone') {
+        inner.push(makeEl('span', `width:5.5px !important;height:5.5px !important;border-radius:50% !important;background:${entry.online ? '#22c55e' : '#d97706'} !important;display:inline-block !important;flex-shrink:0 !important;`));
+      }
+      if (entry.badge && Number(entry.badge) > 0) {
+        inner.push(makeEl('span', [
+          'min-width:14px !important',
+          'height:14px !important',
+          'padding:0 4px !important',
+          'border-radius:999px !important',
+          'background:#e11d48 !important',
+          'color:#ffffff !important',
+          'font-size:9.5px !important',
+          'font-weight:700 !important',
+          'display:inline-flex !important',
+          'align-items:center !important',
+          'justify-content:center !important',
+          'line-height:1 !important'
+        ].join(';'), { text: Number(entry.badge) > 99 ? '99+' : String(entry.badge) }));
+      }
+
+      const itemPillCss = entry.shimmer ? `${pillCss};${buildShimmerExtraCss(entry.shimmer)}` : pillCss;
+      return makeEl('button', itemPillCss, {
+        type: 'button',
+        title: entry.title || displayLabel,
+        onclick: (e) => {
+          e.stopPropagation();
+          try { window.top.postMessage({ type: 'agy-qr-dock-action', id: entry.id, action: 'toggle' }, '*'); } catch { /* ignore */ }
+        }
+      }, inner);
+    };
+
     const children = [];
 
-    if (qrDockCollapsed) {
-      // 收起状态：只留 1 颗居中紧凑胶囊（有未读时透出小红点），点一下展开全部，绝不拆成两个按钮
-      const totalUnread = externals.reduce((sum, it) => sum + (Number(it.badge) || 0), 0);
+    if (effectiveCollapsed) {
+      // 收起状态：左侧「工具栏」收纳未勾选按钮，右侧并排显示勾选留在外面的按钮
+      const collapsedUnread = collapsedEntries.reduce((sum, it) => sum + (Number(it.badge) || 0), 0);
+      const collapsedShimmer = collapsedEntries.some((it) => it.shimmer === 'reached')
+        ? 'reached'
+        : collapsedEntries.some((it) => it.shimmer === 'near')
+        ? 'near'
+        : '';
+      const skinInside = collapsedEntries.some((it) => it.isSkin);
+      const collapsedIconType = skinInside ? (prefs.enabled ? t.iconType : 'pause') : 'menu';
+      const collapsedIconColor = skinInside ? (prefs.enabled ? t.accent : t.textMuted) : t.textSub;
       const collapsedInner = [
-        makeSvg(prefs.enabled ? t.iconType : 'pause', 11, prefs.enabled ? t.accent : t.textMuted),
+        makeSvg(collapsedIconType, 11, collapsedIconColor),
         makeEl('span', `color:${t.textSub} !important;background:transparent !important;`, { text: '工具栏' })
       ];
-      if (totalUnread > 0) {
+      if (collapsedUnread > 0) {
         collapsedInner.push(makeEl('span', [
           'min-width:14px !important',
           'height:14px !important',
@@ -3362,74 +3574,28 @@
           'align-items:center !important',
           'justify-content:center !important',
           'line-height:1 !important'
-        ].join(';'), { text: totalUnread > 99 ? '99+' : String(totalUnread) }));
+        ].join(';'), { text: collapsedUnread > 99 ? '99+' : String(collapsedUnread) }));
       }
-      const collapsedCss = maxShimmer ? `${pillCss};${buildShimmerExtraCss(maxShimmer)}` : pillCss;
+      const collapsedCss = collapsedShimmer ? `${pillCss};${buildShimmerExtraCss(collapsedShimmer)}` : pillCss;
       children.push(makeEl('button', collapsedCss, {
         type: 'button',
-        title: maxShimmer === 'reached' ? '有水位线提醒，点击展开工具栏' : '展开输入框工具栏',
+        title: collapsedShimmer === 'reached' ? '有水位线提醒，点击展开工具栏' : '展开输入框工具栏',
         onclick: (e) => {
           e.stopPropagation();
-          qrDockCollapsed = false;
-          renderQrDock();
+          setQrDockCollapsed(false);
         }
       }, collapsedInner));
+
+      for (const pinned of pinnedEntries) {
+        children.push(buildEntryBtn(pinned));
+      }
     } else {
-      // 展开状态：整组居中并排，样式完全一致
-      const skinBtn = makeEl('button', pillCss, {
-        type: 'button',
-        title: '打开皮肤与排版面板',
-        onclick: (e) => {
-          e.stopPropagation();
-          try { window.top.postMessage({ type: 'agy-qr-dock-action', id: 'cream', action: 'toggle' }, '*'); } catch { /* ignore */ }
-        }
-      }, [
-        makeSvg(prefs.enabled ? t.iconType : 'pause', 11, prefs.enabled ? t.accent : t.textMuted),
-        makeEl('span', `color:${t.text} !important;background:transparent !important;`, { text: '皮肤' })
-      ]);
-      children.push(skinBtn);
-
-      for (const item of externals) {
-        const inner = [];
-        if (item.icon === 'phone') {
-          inner.push(makeSvg('phone', 11, t.accent));
-        } else if (item.icon === 'stage') {
-          const dotColor = item.shimmer === 'reached' ? '#f0c438' : (item.shimmer === 'near' ? '#f2cc4d' : (item.online ? '#2e8b57' : t.textMuted));
-          inner.push(makeEl('span', `width:6px !important;height:6px !important;border-radius:50% !important;background:${dotColor} !important;display:inline-block !important;flex-shrink:0 !important;`));
-        }
-        inner.push(makeEl('span', `color:${t.text} !important;background:transparent !important;`, { text: item.label || item.id }));
-        if (item.icon === 'phone') {
-          inner.push(makeEl('span', `width:5.5px !important;height:5.5px !important;border-radius:50% !important;background:${item.online ? '#22c55e' : '#d97706'} !important;display:inline-block !important;flex-shrink:0 !important;`));
-        }
-        if (item.badge && Number(item.badge) > 0) {
-          inner.push(makeEl('span', [
-            'min-width:14px !important',
-            'height:14px !important',
-            'padding:0 4px !important',
-            'border-radius:999px !important',
-            'background:#e11d48 !important',
-            'color:#ffffff !important',
-            'font-size:9.5px !important',
-            'font-weight:700 !important',
-            'display:inline-flex !important',
-            'align-items:center !important',
-            'justify-content:center !important',
-            'line-height:1 !important'
-          ].join(';'), { text: Number(item.badge) > 99 ? '99+' : String(item.badge) }));
-        }
-
-        const itemPillCss = item.shimmer ? `${pillCss};${buildShimmerExtraCss(item.shimmer)}` : pillCss;
-        children.push(makeEl('button', itemPillCss, {
-          type: 'button',
-          title: item.title || item.label || item.id,
-          onclick: (e) => {
-            e.stopPropagation();
-            try { window.top.postMessage({ type: 'agy-qr-dock-action', id: item.id, action: 'toggle' }, '*'); } catch { /* ignore */ }
-          }
-        }, inner));
+      // 展开状态：整组按顺序居中并排
+      for (const entry of allEntries) {
+        children.push(buildEntryBtn(entry));
       }
 
-      if (externals.length > 0) {
+      if (collapsedEntries.length > 0 && allEntries.length > 1) {
         children.push(makeEl('button', [
           'pointer-events:auto !important',
           'display:inline-flex !important',
@@ -3454,8 +3620,7 @@
           text: '−',
           onclick: (e) => {
             e.stopPropagation();
-            qrDockCollapsed = true;
-            renderQrDock();
+            setQrDockCollapsed(true);
           }
         }));
       }
@@ -3498,8 +3663,8 @@
       window.visualViewport.addEventListener('scroll', syncQrDockPosition);
     }
     renderQrDock(true);
-    setTimeout(() => { renderQrDock(); postDockStatusToTop(prefs.dockMode === 'composer' && !!findComposerAnchor(), true); }, 700);
-    setTimeout(() => { renderQrDock(); postDockStatusToTop(prefs.dockMode === 'composer' && !!findComposerAnchor(), true); }, 2200);
+    setTimeout(() => { renderQrDock(); postDockStatusToTop(prefs.dockMode === 'composer' && !!findComposerAnchor(), true); postDockItemsToTop(); }, 700);
+    setTimeout(() => { renderQrDock(); postDockStatusToTop(prefs.dockMode === 'composer' && !!findComposerAnchor(), true); postDockItemsToTop(); }, 2200);
   }
 
   function pushThemeIntoCurrentMcpFrame() {
@@ -3708,6 +3873,8 @@
     } else if (iconType === 'phone') {
       add('rect', { x: '6', y: '2.8', width: '12', height: '18.4', rx: '2.6' });
       add('path', { d: 'M10.5 17.8h3' });
+    } else if (iconType === 'menu') {
+      add('path', { d: 'M4.5 7.5h15M4.5 12h15M4.5 16.5h15' });
     } else if (iconType === 'pause') {
       add('circle', { cx: '12', cy: '12', r: '7.5' });
     } else {
@@ -3855,6 +4022,7 @@
         e.stopPropagation();
         if (suppressNextClick) return;
         panelOpen = !panelOpen;
+        if (panelOpen) requestSubframeDockItems();
         renderSwitcherUI();
       });
 
@@ -4048,6 +4216,69 @@
           onclick: () => updatePrefs({ dockMode: 'fab' })
         })
       ]);
+
+      const pinnedSet = new Set(Array.isArray(prefs.dockPinnedIds) ? prefs.dockPinnedIds : []);
+      const dockOptionMap = new Map();
+      dockOptionMap.set('cream', { id: 'cream', name: '皮肤', order: 0 });
+      for (const it of topDockItems.values()) {
+        dockOptionMap.set(it.id, {
+          id: it.id,
+          name: getDockShortName(it.id, it.label),
+          order: typeof it.order === 'number' ? it.order : 50
+        });
+      }
+      for (const pid of pinnedSet) {
+        if (!dockOptionMap.has(pid)) {
+          dockOptionMap.set(pid, {
+            id: pid,
+            name: getDockShortName(pid, ''),
+            order: pid === 'auto-compact' ? 44 : 80
+          });
+        }
+      }
+      const dockOptions = Array.from(dockOptionMap.values()).sort((a, b) => a.order - b.order);
+      const selectedPinCount = dockOptions.filter((opt) => pinnedSet.has(opt.id)).length;
+      const dockPinChipStyle = (active) => [
+        'border:none !important',
+        `background:${active ? t.accentSoft : t.sidebarMuted} !important`,
+        `color:${active ? t.text : t.textSub} !important`,
+        `font-family:${fontStack} !important`,
+        'font-size:9.5px !important',
+        `font-weight:${active ? '600' : '400'} !important`,
+        'padding:4px 2px !important',
+        'border-radius:7px !important',
+        'cursor:pointer !important',
+        'white-space:nowrap !important',
+        'overflow:hidden !important',
+        'text-overflow:ellipsis !important'
+      ].join(';');
+      const dockPinSection = prefs.dockMode === 'composer'
+        ? makeEl('div', 'display:flex !important;flex-direction:column !important;gap:4px !important;background:transparent !important;', null, [
+            makeEl('div', secLabelStyle, null, [
+              makeEl('span', 'background:transparent !important;', { text: '收起时留在外面' }),
+              makeEl('span', 'background:transparent !important;', { text: selectedPinCount > 0 ? `已选 ${selectedPinCount} 项` : '全部收纳' })
+            ]),
+            makeEl('div', 'display:grid !important;grid-template-columns:repeat(3,1fr) !important;gap:3px !important;background:transparent !important;', null,
+              dockOptions.map((opt) => {
+                const active = pinnedSet.has(opt.id);
+                return makeEl('button', dockPinChipStyle(active), {
+                  type: 'button',
+                  text: opt.name,
+                  title: active ? `「${opt.name}」收起时留在外面，点击改为收纳` : `「${opt.name}」收起时收纳进工具栏，点击改为留在外面`,
+                  onclick: () => {
+                    const nextSet = new Set(Array.isArray(prefs.dockPinnedIds) ? prefs.dockPinnedIds : []);
+                    if (nextSet.has(opt.id)) nextSet.delete(opt.id);
+                    else nextSet.add(opt.id);
+                    updatePrefs({ dockPinnedIds: Array.from(nextSet) });
+                  }
+                });
+              })
+            ),
+            makeEl('div', `font-size:9px !important;line-height:1.35 !important;color:${t.textMuted} !important;background:transparent !important;padding:0 1px !important;`, {
+              text: '未选中的按钮会在点「−」收起后收纳进「工具栏」'
+            })
+          ])
+        : null;
 
       const composerSeg = makeEl('div', `display:grid !important;grid-template-columns:1fr 1fr !important;gap:3px !important;background:${t.sidebarMuted} !important;padding:2px !important;border-radius:8px !important;`, null, [
         makeEl('button', segBtnStyle(prefs.composerStyle === 'matte'), {
@@ -4401,6 +4632,7 @@
         veilRow,
         makeEl('div', secLabelStyle, null, [makeEl('span', 'background:transparent !important;', { text: '工具栏形态' })]),
         dockSeg,
+        dockPinSection,
         makeEl('div', secLabelStyle, null, [makeEl('span', 'background:transparent !important;', { text: '输入框' })]),
         composerSeg,
         makeEl('div', secLabelStyle, null, [

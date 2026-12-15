@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antigravity Auto Compact (反重力缓存水位提醒)
 // @namespace    https://gist.github.com/Anyno001/712983709d1c630709f0e0aed0dce505
-// @version      1.0.6
+// @version      1.0.7
 // @description  适配 Agy-RP 的网页/手机端缓存水位监测与快捷操作脚本：默认 180K 水位（支持快捷切换、自选输入与全局默认），默认流光提示不弹窗（可随时开启弹窗），自动跟随 oat-cream 皮肤主题与 QR 输入框工具栏，提供「发送存档指令」「复制续档指令」「发送原生大总结」一键快捷操作。
 // @author       Antigravity Auto Compact (Agy-RP Edition)
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/agy-auto-compact.user.js
@@ -58,6 +58,7 @@
 
   function formatK(n) {
     const val = Number(n) || 0;
+    if (val <= 0) return '0K';
     if (val >= 1000) {
       const k = val / 1000;
       return k >= 100 ? `${Math.round(k)}K` : `${k.toFixed(1).replace(/\.0$/, '')}K`;
@@ -1027,28 +1028,25 @@
     if (!IS_TOP) return;
     const cfg = resolveConfig(liveInfo.cid, liveInfo.maxCtx);
     const shimmer = computeShimmerState(liveInfo.used, cfg.threshold, liveInfo.pipelineStage);
+    const ratioLabel = `${formatK(liveInfo.used)}/${formatK(cfg.threshold)}`;
     const label = liveInfo.pipelineStage === 'saving'
       ? '存档中'
       : liveInfo.pipelineStage === 'compacting'
       ? '大总结中'
       : liveInfo.pipelineStage === 'countdown'
       ? `自动 ${liveInfo.countdownRemain}s`
-      : shimmer === 'reached'
-      ? `到线 ${formatK(liveInfo.used)}`
-      : liveInfo.used > 0
-      ? `水位 ${formatK(liveInfo.used)}/${formatK(cfg.threshold)}`
-      : '水位';
+      : ratioLabel;
     const msg = {
       type: 'agy-qr-dock-register',
       id: DOCK_ITEM_ID,
       label,
       title: shimmer === 'reached'
-        ? `已达设定水位（${formatK(liveInfo.used)}/${formatK(cfg.threshold)}），点击处理`
-        : `缓存水位监测（${formatK(liveInfo.used)}/${formatK(cfg.threshold)}）`,
+        ? `已达设定水位（${ratioLabel}），点击处理`
+        : `缓存水位监测（${ratioLabel}）`,
       order: 44,
       online: Boolean(cfg.enabled || prefs.notifyOnThreshold || liveInfo.pipelineStage),
       badge: liveInfo.pipelineStage === 'countdown' ? liveInfo.countdownRemain : 0,
-      icon: 'stage',
+      icon: '',
       shimmer,
     };
     try { PAGE_WIN.postMessage(msg, '*'); } catch {}
@@ -1719,27 +1717,17 @@
     pillEl.classList.toggle('shimmer-near', shimmer === 'near');
     pillEl.classList.toggle('shimmer-reached', shimmer === 'reached');
 
-    dotEl.className = 'ac-dot' +
-      (liveInfo.pipelineStage && liveInfo.pipelineStage !== 'notify'
-        ? ' busy'
-        : shimmer === 'reached'
-        ? ' busy'
-        : shimmer === 'near'
-        ? ' near'
-        : !cfg.enabled && !prefs.notifyOnThreshold
-        ? ' off'
-        : '');
+    dotEl.style.display = 'none';
 
+    const ratioLabel = `${formatK(liveInfo.used)}/${formatK(cfg.threshold)}`;
     if (liveInfo.pipelineStage === 'countdown') {
       pillTextEl.textContent = `自动处理 ${liveInfo.countdownRemain}s`;
     } else if (liveInfo.pipelineStage === 'saving') {
       pillTextEl.textContent = '存档中…';
     } else if (liveInfo.pipelineStage === 'compacting') {
       pillTextEl.textContent = '大总结中…';
-    } else if (shimmer === 'reached') {
-      pillTextEl.textContent = `到线 ${formatK(liveInfo.used)}/${formatK(cfg.threshold)}`;
     } else {
-      pillTextEl.textContent = `水位 ${formatK(liveInfo.used)}/${formatK(cfg.threshold)}`;
+      pillTextEl.textContent = ratioLabel;
     }
 
     renderAlertBanner();
@@ -1982,7 +1970,8 @@
     pillEl = makeEl('button', 'ac-pill');
     pillEl.type = 'button';
     dotEl = makeEl('span', 'ac-dot off');
-    pillTextEl = makeEl('span', '', '水位');
+    dotEl.style.display = 'none';
+    pillTextEl = makeEl('span', '', `0K/${formatK(DEFAULT_THRESHOLD)}`);
     pillEl.append(dotEl, pillTextEl);
 
     toastEl = makeEl('div', 'ac-toast');

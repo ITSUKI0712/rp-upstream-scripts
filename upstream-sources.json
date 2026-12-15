@@ -1,40 +1,41 @@
 {
-    "repo":  "ITSUKI0712/rp-upstream-scripts",
-    "syncedAt":  "2026-12-14T00:02:36.705Z",
-    "scripts":  [
-                    {
-                        "name":  "oat-cream.user.js",
-                        "gistId":  "57d299c690dca93dd410b5dc75b1fe60",
-                        "gistUrl":  "https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60",
-                        "upstreamVersion":  "0.9.8",
-                        "version":  "0.9.8.4",
-                        "syncedAt":  "2026-12-14T00:02:36.705Z",
-                        "sha256":  "d9e9053cd7087931fb7e2ff47f535cdf2ffc428ade3b06b4cdbe78900aefa2d9"
-                    },
-                    {
-                        "name":  "igs-stage-mobile.user.js",
-                        "gistId":  "013b0b4997ed3d6647ff93d4e54f27dc",
-                        "gistUrl":  "https://gist.github.com/Anyno001/013b0b4997ed3d6647ff93d4e54f27dc",
-                        "version":  "2.1.0",
-                        "syncedAt":  "2026-12-09T05:49:29.414Z",
-                        "sha256":  "b433132a02507a102009dd3b76d56dcbde80ec1d8c667be34dd468ccd93cf0dd"
-                    },
-                    {
-                        "name":  "agy-word-rewrite.user.js",
-                        "gistId":  "e064d0d5bdc2fe11620940bc1f46d082",
-                        "gistUrl":  "https://gist.github.com/Anyno001/e064d0d5bdc2fe11620940bc1f46d082",
-                        "version":  "1.2.4",
-                        "syncedAt":  "2026-12-09T05:49:29.414Z",
-                        "sha256":  "b9037a6772134b4b9b6626e5ab321c7e5ecef20a8dae7432c197e098272f91da"
-                    },
-                    {
-                        "name":  "agy-auto-compact.user.js",
-                        "gistId":  "712983709d1c630709f0e0aed0dce505",
-                        "gistUrl":  "https://gist.github.com/Anyno001/712983709d1c630709f0e0aed0dce505",
-                        "version":  "1.0.6",
-                        "syncedAt":  "2026-12-13T23:56:00.196Z",
-                        "sha256":  "b5357daa4eeba0ed8484f060835e011c3ed0e50d5ad89e8d3ff7e8a6eb886081",
-                        "upstreamVersion":  "1.0.4"
-                    }
-                ]
+    "repo": "ITSUKI0712/rp-upstream-scripts",
+    "syncedAt": "2026-12-15T09:38:22.996Z",
+    "scripts": [
+        {
+            "name": "oat-cream.user.js",
+            "gistId": "57d299c690dca93dd410b5dc75b1fe60",
+            "gistUrl": "https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60",
+            "upstreamVersion": "0.9.8",
+            "version": "0.9.8.5",
+            "syncedAt": "2026-12-15T09:38:22.996Z",
+            "sha256": "575a4cb044a5cd16b706758e5d5fccb16a58239ed14f6e2162e883d24be419a3"
+        },
+        {
+            "name": "igs-stage-mobile.user.js",
+            "gistId": "013b0b4997ed3d6647ff93d4e54f27dc",
+            "gistUrl": "https://gist.github.com/Anyno001/013b0b4997ed3d6647ff93d4e54f27dc",
+            "version": "2.1.0",
+            "syncedAt": "2026-12-09T05:49:29.414Z",
+            "sha256": "b433132a02507a102009dd3b76d56dcbde80ec1d8c667be34dd468ccd93cf0dd"
+        },
+        {
+            "name": "agy-word-rewrite.user.js",
+            "gistId": "e064d0d5bdc2fe11620940bc1f46d082",
+            "gistUrl": "https://gist.github.com/Anyno001/e064d0d5bdc2fe11620940bc1f46d082",
+            "version": "1.3.1",
+            "syncedAt": "2026-12-15T09:38:22.996Z",
+            "sha256": "b67bba8a3cd9cdeaadd7e1094f4b08793a74eb75a0f681379926ff139281ac36",
+            "upstreamVersion": "1.3.0"
+        },
+        {
+            "name": "agy-auto-compact.user.js",
+            "gistId": "712983709d1c630709f0e0aed0dce505",
+            "gistUrl": "https://gist.github.com/Anyno001/712983709d1c630709f0e0aed0dce505",
+            "version": "1.0.7",
+            "syncedAt": "2026-12-15T09:38:22.996Z",
+            "sha256": "873596e4ea4e94fb76ef2ad6291a76786c5ce3fe21e3e2cf3a05f40ceb86915b",
+            "upstreamVersion": "1.0.4"
+        }
+    ]
 }

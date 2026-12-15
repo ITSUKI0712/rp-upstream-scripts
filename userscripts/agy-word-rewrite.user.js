@@ -1,11 +1,11 @@
 // ==UserScript==
 // @name         Antigravity Word Rewrite (反重力正文净词硬替换)
 // @namespace    https://gist.github.com/Anyno001/e064d0d5bdc2fe11620940bc1f46d082
-// @version      1.2.4
-// @description  参考 Veridis-Rewrite 的反重力网页/手机端正文硬性替词工具：Shadow DOM 样式隔离、unsafeWindow 跨帧联动 oat-cream 工具栏、双框可视化增改删与一键留空删除、本页替换明细透视，无描边跟随皮肤配色
+// @version      1.3.1
+// @description  参考 Veridis-Rewrite 的反重力网页/手机端正文硬性替词与截图打码工具：Shadow DOM 样式隔离、unsafeWindow 跨帧联动 oat-cream 工具栏、双框可视化增改删与一键留空删除、本页替换明细透视、一键截图打码模式（黑条/模糊/马赛克/文字/按行高图片贴纸，叠加生效），外围胶囊精简仅显「净词」，无描边跟随皮肤配色
 // @author       Antigravity Word Rewrite
-// @updateURL    https://gist.githubusercontent.com/Anyno001/e064d0d5bdc2fe11620940bc1f46d082/raw/agy-word-rewrite.user.js
-// @downloadURL  https://gist.githubusercontent.com/Anyno001/e064d0d5bdc2fe11620940bc1f46d082/raw/agy-word-rewrite.user.js
+// @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/agy-word-rewrite.user.js
+// @downloadURL  https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/agy-word-rewrite.user.js
 // @match        https://antigravity.google/*
 // @match        https://*.antigravity.google/*
 // @match        https://antigravity.google.com/*
@@ -39,12 +39,31 @@
     '[data-testid="agent-response"]',
     '[data-markdown-root]',
     '.prose',
+    '[data-testid="user-message"]',
+    '[data-testid="user-turn"]',
   ].join(', ');
+  const CENSOR_STYLE_ID = 'agy-wr-censor-page-style';
+  const CENSOR_HOST_CLASS = 'agy-wr-censor-host';
+  const CENSOR_STYLE_LABELS = {
+    bar: '黑条',
+    blur: '模糊',
+    mosaic: '马赛克',
+    text: '文字',
+    image: '图片',
+  };
 
   const SKIP_TAGS = new Set([
     'CODE', 'PRE', 'KBD', 'SAMP', 'SCRIPT', 'STYLE',
     'TEXTAREA', 'INPUT', 'BUTTON', 'SVG', 'NOSCRIPT', 'SELECT', 'OPTION',
   ]);
+
+  function defaultCensorConfig() {
+    return {
+      enabled: false,
+      defaultStyle: 'bar',
+      rules: [],
+    };
+  }
 
   function defaultConfig() {
     return {
@@ -59,6 +78,7 @@
           rules: [],
         },
       ],
+      censor: defaultCensorConfig(),
     };
   }
 
@@ -119,6 +139,36 @@
     };
   }
 
+  function normalizeCensorRule(raw, idx = 0) {
+    const target = String(raw?.target ?? '').trim();
+    const mode = raw?.mode === 'regex' || raw?.mode === 'simple' ? raw.mode : 'text';
+    const style = CENSOR_STYLE_LABELS[raw?.style] ? raw.style : 'bar';
+    const maskText = typeof raw?.maskText === 'string' ? raw.maskText : '[已打码]';
+    const imageData = typeof raw?.imageData === 'string' ? raw.imageData.trim() : '';
+    return {
+      id: String(raw?.id || `c_${Date.now().toString(36)}_${idx}_${Math.random().toString(36).slice(2, 6)}`),
+      target,
+      mode,
+      style,
+      maskText,
+      imageData,
+      enabled: raw?.enabled !== false,
+    };
+  }
+
+  function normalizeCensorConfig(raw) {
+    if (!raw || typeof raw !== 'object') return defaultCensorConfig();
+    const defaultStyle = CENSOR_STYLE_LABELS[raw.defaultStyle] ? raw.defaultStyle : 'bar';
+    const rules = Array.isArray(raw.rules)
+      ? raw.rules.map((r, ri) => normalizeCensorRule(r, ri)).filter((r) => r.target.length > 0)
+      : [];
+    return {
+      enabled: raw.enabled === true,
+      defaultStyle,
+      rules,
+    };
+  }
+
   function normalizeConfig(raw) {
     if (!raw || typeof raw !== 'object') return defaultConfig();
     const groups = Array.isArray(raw.groups) && raw.groups.length > 0
@@ -136,6 +186,7 @@
       enabled: raw.enabled !== false,
       hookEnabled: raw.hookEnabled !== false,
       groups,
+      censor: normalizeCensorConfig(raw.censor),
     };
   }
 
@@ -192,6 +243,30 @@
     return out;
   }
 
+  function compilePatternRule(r) {
+    try {
+      let regex;
+      if (r.mode === 'regex') {
+        const m = r.target.match(/^\/(.+)\/([gimsuy]*)$/);
+        if (m) {
+          const flags = m[2].includes('g') ? m[2] : `${m[2]}g`;
+          regex = new RegExp(m[1], flags);
+        } else {
+          regex = new RegExp(r.target, 'g');
+        }
+      } else if (r.mode === 'simple') {
+        regex = new RegExp(buildSimplePattern(r.target), 'g');
+      } else {
+        regex = new RegExp(escapeRegExp(r.target), 'g');
+      }
+      if (regex.test('')) return null;
+      regex.lastIndex = 0;
+      return { ...r, regex };
+    } catch {
+      return null;
+    }
+  }
+
   function compileAllRules(cfg) {
     const active = [];
     for (const g of cfg.groups || []) {
@@ -207,29 +282,91 @@
       if (at !== bt) return at - bt;
       return b.target.length - a.target.length;
     });
-    const out = [];
-    for (const r of active) {
-      try {
-        let regex;
-        if (r.mode === 'regex') {
-          const m = r.target.match(/^\/(.+)\/([gimsuy]*)$/);
-          if (m) {
-            const flags = m[2].includes('g') ? m[2] : `${m[2]}g`;
-            regex = new RegExp(m[1], flags);
-          } else {
-            regex = new RegExp(r.target, 'g');
-          }
-        } else if (r.mode === 'simple') {
-          regex = new RegExp(buildSimplePattern(r.target), 'g');
-        } else {
-          regex = new RegExp(escapeRegExp(r.target), 'g');
-        }
-        if (regex.test('')) continue;
-        regex.lastIndex = 0;
-        out.push({ ...r, regex });
-      } catch {}
+    return active.map(compilePatternRule).filter(Boolean);
+  }
+
+  function compileCensorRules(cfg) {
+    const active = [];
+    for (const r of cfg?.censor?.rules || []) {
+      if (r.enabled === false || !r.target) continue;
+      active.push(r);
     }
-    return out;
+    active.sort((a, b) => {
+      const at = a.mode === 'text' ? 0 : 1;
+      const bt = b.mode === 'text' ? 0 : 1;
+      if (at !== bt) return at - bt;
+      return b.target.length - a.target.length;
+    });
+    return active.map(compilePatternRule).filter(Boolean);
+  }
+
+  function ensureCensorPageStyle() {
+    if (document.getElementById(CENSOR_STYLE_ID)) return;
+    const style = document.createElement('style');
+    style.id = CENSOR_STYLE_ID;
+    style.textContent = `
+      .${CENSOR_HOST_CLASS} {
+        display: inline;
+      }
+      .agy-wr-censor-bar {
+        display: inline-block;
+        padding: 0 0.25em;
+        margin: 0 1px;
+        border-radius: 4px;
+        background: currentColor;
+        color: transparent !important;
+        -webkit-text-fill-color: transparent !important;
+        user-select: none;
+        line-height: 1.18;
+        vertical-align: baseline;
+      }
+      .agy-wr-censor-blur {
+        display: inline-block;
+        padding: 0 0.18em;
+        margin: 0 1px;
+        border-radius: 4px;
+        filter: blur(5.5px);
+        user-select: none;
+      }
+      .agy-wr-censor-mosaic {
+        display: inline-block;
+        padding: 0 0.25em;
+        margin: 0 1px;
+        border-radius: 4px;
+        color: transparent !important;
+        -webkit-text-fill-color: transparent !important;
+        user-select: none;
+        line-height: 1.18;
+        background-image: repeating-conic-gradient(
+          color-mix(in srgb, currentColor 28%, transparent) 0% 25%,
+          color-mix(in srgb, currentColor 64%, transparent) 0% 50%
+        );
+        background-size: 8px 8px;
+      }
+      .agy-wr-censor-text {
+        display: inline-block;
+        padding: 0 0.35em;
+        margin: 0 1px;
+        border-radius: 5px;
+        background: color-mix(in srgb, currentColor 11%, transparent);
+        font-weight: 500;
+        line-height: 1.3;
+        user-select: none;
+      }
+      .agy-wr-censor-img {
+        display: inline-block;
+        height: 1.25em;
+        width: auto;
+        max-width: 8em;
+        vertical-align: -0.22em;
+        object-fit: contain;
+        border-radius: 4px;
+        margin: 0 2px;
+        user-select: none;
+        pointer-events: none;
+      }
+    `;
+    (document.head || document.documentElement).appendChild(style);
   }
 
   function stableHash(str) {
@@ -304,15 +441,23 @@
   // ---- Runtime state & DOM replacement ----
   let config = loadConfig();
   let compiledRules = compileAllRules(config);
+  let compiledCensorRules = compileCensorRules(config);
   let peekOriginal = Boolean(gmGetJson(PEEK_KEY, false));
   let panelOpen = false;
-  let activeTab = 'rules'; // 'rules' | 'hits'
+  let activeTab = 'rules'; // 'rules' | 'censor' | 'hits'
   let activeMode = 'text';
   let editingRuleId = null;
   let formExpanded = false;
   let searchQuery = '';
   let qrDockActive = false;
   let lastActionTs = 0;
+
+  let activeCensorMode = 'text';
+  let activeCensorStyle = config.censor?.defaultStyle || 'bar';
+  let editingCensorId = null;
+  let censorFormExpanded = false;
+  let censorSearchQuery = '';
+  let currentCensorImageData = '';
 
   const frameHitsMap = new Map();
   let localHitsList = [];
@@ -372,57 +517,214 @@
     return { text: current, changed };
   }
 
-  function isProtectedNode(textNode) {
+  function segmentCensorText(source) {
+    if (!source || !config.censor?.enabled || peekOriginal || compiledCensorRules.length === 0) {
+      return null;
+    }
+    const matches = [];
+    for (let prio = 0; prio < compiledCensorRules.length; prio += 1) {
+      const rule = compiledCensorRules[prio];
+      rule.regex.lastIndex = 0;
+      let m;
+      while ((m = rule.regex.exec(source)) !== null) {
+        if (!m[0]) break;
+        matches.push({
+          start: m.index,
+          end: m.index + m[0].length,
+          text: m[0],
+          rule,
+          prio,
+        });
+        if (!rule.regex.global) break;
+      }
+    }
+    if (matches.length === 0) return null;
+
+    matches.sort((a, b) => {
+      if (a.start !== b.start) return a.start - b.start;
+      const lenDiff = (b.end - b.start) - (a.end - a.start);
+      if (lenDiff !== 0) return lenDiff;
+      return a.prio - b.prio;
+    });
+
+    const segments = [];
+    let cursor = 0;
+    let hitCount = 0;
+    for (const m of matches) {
+      if (m.start < cursor) continue;
+      if (m.start > cursor) {
+        segments.push({ type: 'text', value: source.slice(cursor, m.start) });
+      }
+      segments.push({ type: 'censor', matched: m.text, rule: m.rule });
+      hitCount += 1;
+      cursor = m.end;
+    }
+    if (hitCount === 0) return null;
+    if (cursor < source.length) {
+      segments.push({ type: 'text', value: source.slice(cursor) });
+    }
+    return { segments, hitCount };
+  }
+
+  function removeCensorHost(st) {
+    if (st && st.censorHost) {
+      mutatingSelf = true;
+      try {
+        if (st.censorHost.isConnected) st.censorHost.remove();
+      } finally {
+        mutatingSelf = false;
+      }
+      st.censorHost = null;
+      st.censorSignature = '';
+    }
+  }
+
+  function buildCensorSignature(segments) {
+    return segments
+      .map((seg) => {
+        if (seg.type === 'text') return `t:${seg.value}`;
+        const r = seg.rule;
+        return `c:${r.id}:${r.style}:${r.maskText || ''}:${r.imageData ? r.imageData.length : 0}:${seg.matched}`;
+      })
+      .join('\u0001');
+  }
+
+  function createCensorElement(seg) {
+    const r = seg.rule;
+    const style = r.style || 'bar';
+    if (style === 'image' && r.imageData) {
+      const img = document.createElement('img');
+      img.className = 'agy-wr-censor-img';
+      img.src = r.imageData;
+      img.alt = '已打码';
+      img.draggable = false;
+      img.setAttribute('data-ag-rewrite-ignore', '1');
+      return img;
+    }
+    if (style === 'text') {
+      const span = document.createElement('span');
+      span.className = 'agy-wr-censor-text';
+      span.textContent = r.maskText || '[已打码]';
+      return span;
+    }
+    if (style === 'blur') {
+      const span = document.createElement('span');
+      span.className = 'agy-wr-censor-blur';
+      span.textContent = seg.matched;
+      return span;
+    }
+    if (style === 'mosaic') {
+      const span = document.createElement('span');
+      span.className = 'agy-wr-censor-mosaic';
+      span.setAttribute('aria-label', '已打码');
+      span.textContent = seg.matched;
+      return span;
+    }
+    const bar = document.createElement('span');
+    bar.className = 'agy-wr-censor-bar';
+    bar.setAttribute('aria-label', '已打码');
+    bar.textContent = seg.matched;
+    return bar;
+  }
+
+  function getNodeScope(textNode) {
     let cur = textNode.parentElement;
-    let insideResponse = false;
     while (cur) {
-      if (cur.id === HOST_ID || cur.id === 'agy-cream-switcher-host' || cur.id === 'agy-cream-qr-dock') return true;
-      if (SKIP_TAGS.has(cur.tagName)) return true;
-      if (cur.getAttribute('contenteditable') === 'true') return true;
-      if (cur.hasAttribute('data-ag-rewrite-ignore')) return true;
-      if (cur.getAttribute('data-testid') === 'agent-input-box') return true;
+      if (cur.id === HOST_ID || cur.id === 'agy-cream-switcher-host' || cur.id === 'agy-cream-qr-dock') return null;
+      if (SKIP_TAGS.has(cur.tagName)) return null;
+      if (cur.getAttribute('contenteditable') === 'true') return null;
+      if (cur.hasAttribute('data-ag-rewrite-ignore')) return null;
+      if (cur.getAttribute('data-testid') === 'agent-input-box') return null;
+      const testId = cur.getAttribute('data-testid');
       if (
-        cur.getAttribute('data-testid') === 'agent-response' ||
+        testId === 'agent-response' ||
         cur.hasAttribute('data-markdown-root') ||
         cur.classList?.contains('prose')
       ) {
-        insideResponse = true;
-        break;
+        return 'agent';
+      }
+      if (testId === 'user-message' || testId === 'user-turn') {
+        return 'user';
       }
       cur = cur.parentElement;
     }
-    return !insideResponse;
+    return null;
   }
 
   function processTextNode(textNode, hitBucket) {
     if (!textNode || !textNode.isConnected) {
+      const deadSt = nodeState.get(textNode);
+      if (deadSt) removeCensorHost(deadSt);
       trackedNodes.delete(textNode);
       return false;
     }
-    if (isProtectedNode(textNode)) return false;
+    const scope = getNodeScope(textNode);
+    if (!scope) return false;
 
     const currentVal = textNode.nodeValue || '';
     let st = nodeState.get(textNode);
     if (!st) {
-      st = { raw: currentVal, applied: currentVal };
+      st = { raw: currentVal, applied: currentVal, censorHost: null, censorSignature: '' };
       nodeState.set(textNode, st);
       trackedNodes.add(textNode);
     } else if (currentVal !== st.applied) {
       st.raw = currentVal;
     }
 
-    const res = rewriteTextWithLog(st.raw, hitBucket);
-    const targetVal = res.text;
-    st.applied = targetVal;
-    if (textNode.nodeValue !== targetVal) {
+    const res = scope === 'agent' ? rewriteTextWithLog(st.raw, hitBucket) : { text: st.raw, changed: false };
+    const afterRewrite = res.text;
+
+    const censorRes = segmentCensorText(afterRewrite);
+    if (censorRes && censorRes.segments.length > 0) {
+      ensureCensorPageStyle();
+      const sig = buildCensorSignature(censorRes.segments);
+      const needsMount = !st.censorHost || !st.censorHost.isConnected || st.censorHost.previousSibling !== textNode;
+      if (needsMount || st.censorSignature !== sig) {
+        mutatingSelf = true;
+        try {
+          if (st.censorHost && st.censorHost.isConnected) st.censorHost.remove();
+          const host = document.createElement('span');
+          host.className = CENSOR_HOST_CLASS;
+          host.setAttribute('data-ag-rewrite-ignore', '1');
+          for (const seg of censorRes.segments) {
+            if (seg.type === 'text') {
+              host.appendChild(document.createTextNode(seg.value));
+            } else {
+              host.appendChild(createCensorElement(seg));
+            }
+          }
+          if (textNode.parentNode) {
+            textNode.parentNode.insertBefore(host, textNode.nextSibling);
+            st.censorHost = host;
+            st.censorSignature = sig;
+          }
+        } finally {
+          mutatingSelf = false;
+        }
+      }
+      st.applied = '';
+      if (textNode.nodeValue !== '') {
+        mutatingSelf = true;
+        try {
+          textNode.nodeValue = '';
+        } finally {
+          mutatingSelf = false;
+        }
+      }
+      return true;
+    }
+
+    removeCensorHost(st);
+    st.applied = afterRewrite;
+    if (textNode.nodeValue !== afterRewrite) {
       mutatingSelf = true;
       try {
-        textNode.nodeValue = targetVal;
+        textNode.nodeValue = afterRewrite;
       } finally {
         mutatingSelf = false;
       }
     }
-    return targetVal !== st.raw;
+    return afterRewrite !== st.raw;
   }
 
   function getMergedHits() {
@@ -459,7 +761,11 @@
       }
     }
     for (const n of trackedNodes) {
-      if (!n.isConnected) trackedNodes.delete(n);
+      if (!n.isConnected) {
+        const st = nodeState.get(n);
+        if (st) removeCensorHost(st);
+        trackedNodes.delete(n);
+      }
     }
     localHitsList = Array.from(hitBucket.values());
     if (!IS_TOP) {
@@ -501,13 +807,19 @@
     return total;
   }
 
+  function getEnabledCensorCount() {
+    return (config.censor?.rules || []).filter((r) => r.enabled !== false).length;
+  }
+
   function applyConfig(nextCfg, persist = false) {
     config = normalizeConfig(nextCfg);
     compiledRules = compileAllRules(config);
+    compiledCensorRules = compileCensorRules(config);
     if (persist) saveConfig(config);
     scanResponses();
     if (IS_TOP) {
       renderRulesList();
+      renderCensorList();
       renderHitsList();
       updateToggles();
       updateTabsUI();
@@ -555,11 +867,15 @@
   });
 
   // ---- Shadow DOM UI (100% isolated from oat-cream !important CSS; borderless & zero-brown) ----
-  let shadowRoot, hostEl, pillEl, dotEl, pillTextEl, panelEl, toastEl;
-  let btnEnabled, btnPeek, tabRulesBtn, tabHitsBtn;
-  let rulesViewEl, hitsViewEl, listEl, hitsListEl;
+  let shadowRoot, hostEl, dockEl, pillEl, dotEl, pillTextEl, quickCensorPillEl, quickCensorDotEl, quickCensorTextEl, panelEl, toastEl;
+  let btnEnabled, btnCensorHead, btnPeek, tabRulesBtn, tabCensorBtn, tabHitsBtn;
+  let rulesViewEl, censorViewEl, hitsViewEl, listEl, censorListEl, hitsListEl;
   let formEl, openAddBtnEl, targetInputEl, replInputEl, candWrapEl, saveBtnEl, cancelEditBtnEl, formTitleEl;
+  let censorFormEl, openAddCensorBtnEl, censorFormTitleEl, censorTargetInputEl, censorMaskInputEl, censorImageInputEl;
+  let censorMaskRowEl, censorImageWrapEl, censorImagePreviewEl, censorSaveBtnEl, censorCancelBtnEl;
   const modeBtns = {};
+  const censorStyleBtns = {};
+  const censorModeBtns = {};
 
   function showToast(msg) {
     if (!toastEl) return;
@@ -580,10 +896,14 @@
   function registerToQrDock() {
     if (!IS_TOP) return;
     const count = getEnabledRuleCount();
+    const censorCount = getEnabledCensorCount();
+    const censorOn = Boolean(config.censor?.enabled) && !peekOriginal;
     const hitCount = getTotalHitsCount();
-    const label = peekOriginal ? '原文' : (count > 0 ? `净词·${count}` : '净词');
+    const label = '净词';
     const title = peekOriginal
       ? `正文净词表（原文透视中 · ${count} 条规则）`
+      : censorOn
+      ? `截图打码中（${censorCount} 条打码词 · ${count} 条净词）`
       : config.enabled
       ? `正文净词表（已启用 · ${count} 条规则 · 本页已替 ${hitCount} 处）`
       : `正文净词表（已停用 · ${count} 条规则）`;
@@ -593,9 +913,9 @@
       label,
       title,
       order: 42,
-      online: Boolean(config.enabled && !peekOriginal),
+      online: Boolean((config.enabled || censorOn) && !peekOriginal),
       badge: 0,
-      icon: 'stage',
+      icon: '',
     };
     try { PAGE_WIN.postMessage(msg, '*'); } catch {}
     if (HAS_UNSAFE_WIN) {
@@ -614,10 +934,10 @@
   }
 
   function syncFabVisibility() {
-    if (!pillEl) return;
-    // Only hide standalone pill when the composer QR dock is actually active;
+    if (!dockEl) return;
+    // Only hide standalone pill dock when the composer QR dock is actually active;
     // when user switches skin to floating mode or collapses the dock, pill reappears immediately.
-    pillEl.style.display = qrDockActive ? 'none' : 'inline-flex';
+    dockEl.style.display = qrDockActive ? 'none' : 'inline-flex';
   }
 
   function setPanelOpen(next) {
@@ -625,32 +945,60 @@
     if (panelEl) panelEl.classList.toggle('open', panelOpen);
     if (panelOpen) {
       renderRulesList();
+      renderCensorList();
       renderHitsList();
       updateTabsUI();
       updateToggles();
     }
   }
 
+  function toggleCensorQuick() {
+    if (!config.censor?.enabled && getEnabledCensorCount() === 0) {
+      activeTab = 'censor';
+      setPanelOpen(true);
+      setCensorFormExpanded(true);
+      setTimeout(() => censorTargetInputEl?.focus(), 30);
+      showToast('先添加要打码的角色/主角名');
+      return;
+    }
+    config.censor.enabled = !config.censor.enabled;
+    if (config.censor.enabled && peekOriginal) {
+      peekOriginal = false;
+      gmSetJson(PEEK_KEY, false);
+    }
+    applyConfig(config, true);
+    showToast(config.censor.enabled ? '已开启截图打码' : '已关闭打码并还原');
+  }
+
   function updatePillBadge() {
     if (!pillTextEl || !dotEl) return;
     const count = getEnabledRuleCount();
-    dotEl.className = 'agy-wr-dot' + (!config.enabled ? ' off' : peekOriginal ? ' peek' : '');
-    if (peekOriginal) pillTextEl.textContent = `原文 · ${count}`;
-    else if (!config.enabled) pillTextEl.textContent = `停用 · ${count}`;
-    else pillTextEl.textContent = `净词 · ${count}`;
+    const censorCount = getEnabledCensorCount();
+    const censorOn = Boolean(config.censor?.enabled) && !peekOriginal;
+    dotEl.style.display = 'none';
+    pillTextEl.textContent = '净词';
+    if (quickCensorPillEl && quickCensorDotEl && quickCensorTextEl) {
+      quickCensorPillEl.className = 'agy-wr-censor-pill' + (censorOn ? ' on' : '');
+      quickCensorDotEl.className = 'agy-wr-dot' + (censorOn ? ' peek' : ' off');
+      quickCensorTextEl.textContent = censorOn ? `打码中` : (censorCount > 0 ? `打码 · ${censorCount}` : '打码');
+    }
     registerToQrDock();
     syncFabVisibility();
   }
 
   function updateTabsUI() {
-    if (!tabRulesBtn || !tabHitsBtn) return;
+    if (!tabRulesBtn || !tabCensorBtn || !tabHitsBtn) return;
     const ruleTotal = getDefaultGroup().rules.length;
+    const censorTotal = (config.censor?.rules || []).length;
     const hitTotal = getTotalHitsCount();
     tabRulesBtn.textContent = `词表 (${ruleTotal})`;
-    tabHitsBtn.textContent = `本页已替 (${hitTotal})`;
+    tabCensorBtn.textContent = `打码 (${censorTotal})`;
+    tabHitsBtn.textContent = `已替 (${hitTotal})`;
     tabRulesBtn.className = 'agy-wr-tab' + (activeTab === 'rules' ? ' active' : '');
+    tabCensorBtn.className = 'agy-wr-tab' + (activeTab === 'censor' ? ' active' : '');
     tabHitsBtn.className = 'agy-wr-tab' + (activeTab === 'hits' ? ' active' : '');
     rulesViewEl.style.display = activeTab === 'rules' ? 'flex' : 'none';
+    censorViewEl.style.display = activeTab === 'censor' ? 'flex' : 'none';
     hitsViewEl.style.display = activeTab === 'hits' ? 'flex' : 'none';
   }
 
@@ -658,11 +1006,17 @@
     if (!btnEnabled) return;
     btnEnabled.className = 'agy-wr-chip' + (config.enabled ? ' active' : '');
     btnEnabled.textContent = config.enabled ? '净化：开' : '净化：关';
+    if (btnCensorHead) {
+      const censorOn = Boolean(config.censor?.enabled);
+      btnCensorHead.className = 'agy-wr-chip' + (censorOn ? ' active' : '');
+      btnCensorHead.textContent = censorOn ? '打码：开' : '打码：关';
+    }
     btnPeek.className = 'agy-wr-chip' + (peekOriginal ? ' active' : '');
-    btnPeek.textContent = peekOriginal ? '透视原文中' : '原文透视';
+    btnPeek.textContent = peekOriginal ? '透视中' : '透视';
     for (const [m, el] of Object.entries(modeBtns)) {
       el.className = 'agy-wr-chip' + (activeMode === m ? ' active' : '');
     }
+    updateCensorStyleUI();
   }
 
   function clearEl(el) {
@@ -963,6 +1317,302 @@
     }
   }
 
+  function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('read failed'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function compressImageFileToDataUrl(file) {
+    const rawUrl = await readFileAsDataUrl(file);
+    if (file.type === 'image/gif' || rawUrl.length <= 24000) return rawUrl;
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxH = 128;
+          const maxW = 512;
+          let w = img.naturalWidth || img.width || 64;
+          let h = img.naturalHeight || img.height || 64;
+          const scale = Math.min(1, maxH / h, maxW / w);
+          w = Math.max(1, Math.round(w * scale));
+          h = Math.max(1, Math.round(h * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const webp = canvas.toDataURL('image/webp', 0.88);
+          if (webp && webp.startsWith('data:image/webp')) {
+            resolve(webp);
+            return;
+          }
+          resolve(canvas.toDataURL('image/png'));
+        } catch {
+          resolve(rawUrl);
+        }
+      };
+      img.onerror = () => resolve(rawUrl);
+      img.src = rawUrl;
+    });
+  }
+
+  function renderCensorImagePreview() {
+    if (!censorImagePreviewEl) return;
+    clearEl(censorImagePreviewEl);
+    const src = (currentCensorImageData || censorImageInputEl?.value || '').trim();
+    if (!src) {
+      const hint = document.createElement('span');
+      hint.className = 'agy-wr-cand-empty';
+      hint.textContent = '未选图片（将暂以黑条兜底），可上传本地图或贴图链';
+      censorImagePreviewEl.appendChild(hint);
+      return;
+    }
+    const label = document.createElement('span');
+    label.className = 'agy-wr-cand-empty';
+    label.textContent = '行高预览：';
+    const img = document.createElement('img');
+    img.className = 'agy-wr-img-thumb';
+    img.src = src;
+    img.alt = '打码图预览';
+    const clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.className = 'agy-wr-cand-clear';
+    clearBtn.textContent = '清除图片';
+    clearBtn.onclick = () => {
+      currentCensorImageData = '';
+      if (censorImageInputEl) censorImageInputEl.value = '';
+      renderCensorImagePreview();
+    };
+    censorImagePreviewEl.appendChild(label);
+    censorImagePreviewEl.appendChild(img);
+    censorImagePreviewEl.appendChild(clearBtn);
+  }
+
+  function updateCensorStyleUI() {
+    if (censorMaskRowEl) {
+      censorMaskRowEl.style.display = activeCensorStyle === 'text' ? 'flex' : 'none';
+    }
+    if (censorImageWrapEl) {
+      censorImageWrapEl.style.display = activeCensorStyle === 'image' ? 'flex' : 'none';
+    }
+    for (const [s, el] of Object.entries(censorStyleBtns)) {
+      el.className = 'agy-wr-chip' + (activeCensorStyle === s ? ' active' : '');
+    }
+    for (const [m, el] of Object.entries(censorModeBtns)) {
+      el.className = 'agy-wr-chip' + (activeCensorMode === m ? ' active' : '');
+    }
+    renderCensorImagePreview();
+  }
+
+  function setCensorFormExpanded(expanded) {
+    censorFormExpanded = Boolean(expanded);
+    if (censorFormEl) censorFormEl.style.display = censorFormExpanded ? 'flex' : 'none';
+    if (openAddCensorBtnEl) openAddCensorBtnEl.textContent = censorFormExpanded ? '收起' : '+ 添加打码';
+  }
+
+  function resetCensorForm(collapse = true) {
+    editingCensorId = null;
+    activeCensorMode = 'text';
+    activeCensorStyle = config.censor?.defaultStyle || 'bar';
+    currentCensorImageData = '';
+    if (censorTargetInputEl) censorTargetInputEl.value = '';
+    if (censorMaskInputEl) censorMaskInputEl.value = '[已打码]';
+    if (censorImageInputEl) censorImageInputEl.value = '';
+    if (censorFormTitleEl) censorFormTitleEl.textContent = '添加打码词（角色/主角名等）';
+    if (censorSaveBtnEl) censorSaveBtnEl.textContent = '加入打码';
+    updateCensorStyleUI();
+    if (collapse) setCensorFormExpanded(false);
+    renderCensorList();
+  }
+
+  function loadCensorRuleIntoForm(rule) {
+    if (!rule) return;
+    activeTab = 'censor';
+    updateTabsUI();
+    editingCensorId = rule.id;
+    activeCensorMode = rule.mode || 'text';
+    activeCensorStyle = CENSOR_STYLE_LABELS[rule.style] ? rule.style : 'bar';
+    currentCensorImageData = rule.imageData || '';
+    if (censorTargetInputEl) censorTargetInputEl.value = rule.target || '';
+    if (censorMaskInputEl) censorMaskInputEl.value = rule.maskText || '[已打码]';
+    if (censorImageInputEl) {
+      censorImageInputEl.value = currentCensorImageData.startsWith('data:') ? '' : currentCensorImageData;
+    }
+    if (censorFormTitleEl) censorFormTitleEl.textContent = `修改打码「${rule.target}」`;
+    if (censorSaveBtnEl) censorSaveBtnEl.textContent = '保存修改';
+    setCensorFormExpanded(true);
+    updateCensorStyleUI();
+    renderCensorList();
+    if (censorViewEl) censorViewEl.scrollTop = 0;
+    setTimeout(() => censorTargetInputEl?.focus(), 30);
+  }
+
+  function commitCensorForm() {
+    const target = (censorTargetInputEl?.value || '').trim();
+    if (!target) {
+      showToast('请先输入要打码的词');
+      censorTargetInputEl?.focus();
+      return;
+    }
+    let mode = activeCensorMode;
+    if (mode === 'text') {
+      if (/^\/.+\/[gimsuy]*$/.test(target)) mode = 'regex';
+      else if (target.includes('*') || /\{[^}]+\}/.test(target)) mode = 'simple';
+    }
+    const style = CENSOR_STYLE_LABELS[activeCensorStyle] ? activeCensorStyle : 'bar';
+    const maskText = (censorMaskInputEl?.value || '').trim() || '[已打码]';
+    const inputImgUrl = (censorImageInputEl?.value || '').trim();
+    const imageData = style === 'image' ? (inputImgUrl || currentCensorImageData || '') : (currentCensorImageData || '');
+
+    config.censor.defaultStyle = style;
+
+    if (editingCensorId) {
+      const rule = config.censor.rules.find((r) => r.id === editingCensorId);
+      if (rule) {
+        rule.target = target;
+        rule.mode = mode;
+        rule.style = style;
+        rule.maskText = maskText;
+        rule.imageData = imageData;
+        rule.enabled = true;
+        config.censor.rules = config.censor.rules.filter(
+          (r) => r.id === rule.id || !(r.target === target && r.mode === mode)
+        );
+      }
+      applyConfig(config, true);
+      showToast(`已保存打码「${target}」`);
+      resetCensorForm(true);
+      return;
+    }
+
+    const same = config.censor.rules.find((r) => r.target === target && r.mode === mode);
+    if (same) {
+      same.style = style;
+      same.maskText = maskText;
+      same.imageData = imageData;
+      same.enabled = true;
+    } else {
+      config.censor.rules.unshift(normalizeCensorRule({ target, mode, style, maskText, imageData, enabled: true }));
+    }
+    applyConfig(config, true);
+    showToast(`已加入打码「${target}」`);
+    resetCensorForm(true);
+  }
+
+  function renderCensorList() {
+    if (!censorListEl) return;
+    const q = censorSearchQuery.trim().toLowerCase();
+    const rules = (config.censor?.rules || []).filter((r) => {
+      if (!q) return true;
+      return r.target.toLowerCase().includes(q) || (r.maskText || '').toLowerCase().includes(q);
+    });
+
+    clearEl(censorListEl);
+    if (rules.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'agy-wr-empty';
+      empty.textContent = q ? '没有匹配的打码词' : '还没有打码词，点右上角「+ 添加打码」添加角色/主角名';
+      censorListEl.appendChild(empty);
+      return;
+    }
+
+    for (const rule of rules) {
+      const row = document.createElement('div');
+      row.className = 'agy-wr-item' + (rule.enabled === false ? ' disabled' : '') + (editingCensorId === rule.id ? ' editing' : '');
+
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'agy-wr-item-toggle' + (rule.enabled !== false ? ' on' : '');
+      toggle.textContent = rule.enabled !== false ? '✓' : '';
+      toggle.title = '启用/停用';
+      toggle.onclick = (e) => {
+        e.stopPropagation();
+        rule.enabled = rule.enabled === false;
+        applyConfig(config, true);
+      };
+
+      const body = document.createElement('div');
+      body.className = 'agy-wr-item-body';
+      body.title = '点击修改这条打码规则';
+      body.onclick = () => loadCensorRuleIntoForm(rule);
+
+      const line = document.createElement('div');
+      line.className = 'agy-wr-rule-line';
+
+      const fromBadge = document.createElement('span');
+      fromBadge.className = 'agy-wr-word-from';
+      fromBadge.textContent = rule.target;
+
+      const arrow = document.createElement('span');
+      arrow.className = 'agy-wr-arrow';
+      arrow.textContent = '→';
+
+      line.appendChild(fromBadge);
+      line.appendChild(arrow);
+
+      if (rule.style === 'image' && rule.imageData) {
+        const thumb = document.createElement('img');
+        thumb.className = 'agy-wr-img-thumb';
+        thumb.src = rule.imageData;
+        thumb.alt = '打码图';
+        line.appendChild(thumb);
+      } else if (rule.style === 'text') {
+        const txtBadge = document.createElement('span');
+        txtBadge.className = 'agy-wr-word-to';
+        txtBadge.textContent = rule.maskText || '[已打码]';
+        line.appendChild(txtBadge);
+      } else {
+        const styleBadge = document.createElement('span');
+        styleBadge.className = 'agy-wr-word-del';
+        styleBadge.textContent = `${CENSOR_STYLE_LABELS[rule.style] || '黑条'}遮挡`;
+        line.appendChild(styleBadge);
+      }
+
+      body.appendChild(line);
+
+      const actions = document.createElement('div');
+      actions.className = 'agy-wr-item-actions';
+
+      const tag = document.createElement('span');
+      tag.className = 'agy-wr-tag';
+      tag.textContent = CENSOR_STYLE_LABELS[rule.style] || '黑条';
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'agy-wr-mini-btn';
+      editBtn.textContent = '改';
+      editBtn.onclick = (e) => {
+        e.stopPropagation();
+        loadCensorRuleIntoForm(rule);
+      };
+
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'agy-wr-del';
+      del.textContent = '×';
+      del.onclick = (e) => {
+        e.stopPropagation();
+        if (editingCensorId === rule.id) resetCensorForm(true);
+        config.censor.rules = config.censor.rules.filter((x) => x.id !== rule.id);
+        applyConfig(config, true);
+        showToast(`已删除打码「${rule.target}」`);
+      };
+
+      actions.appendChild(tag);
+      actions.appendChild(editBtn);
+      actions.appendChild(del);
+
+      row.appendChild(toggle);
+      row.appendChild(body);
+      row.appendChild(actions);
+      censorListEl.appendChild(row);
+    }
+  }
+
   function renderHitsList() {
     if (!hitsListEl) return;
     const hits = getMergedHits();
@@ -1053,8 +1703,13 @@
         outline: none;
         font-family: inherit;
       }
-      .agy-wr-pill {
+      .agy-wr-dock {
         display: none;
+        align-items: center;
+        gap: 6px;
+      }
+      .agy-wr-pill, .agy-wr-censor-pill {
+        display: inline-flex;
         align-items: center;
         gap: 5px;
         padding: 5px 11px;
@@ -1068,6 +1723,26 @@
         -webkit-backdrop-filter: blur(12px);
         font-size: 11.5px;
         font-weight: 500;
+      }
+      .agy-wr-censor-pill.on {
+        font-weight: 600;
+        background: color-mix(in srgb, #eab308 32%, var(--cream-panel-bg, var(--cream-popover, rgba(250, 248, 240, 0.96))));
+      }
+      .agy-wr-img-preview {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .agy-wr-img-thumb {
+        display: inline-block;
+        height: 20px;
+        width: auto;
+        max-width: 88px;
+        border-radius: 4px;
+        object-fit: contain;
+        vertical-align: middle;
+        background: color-mix(in srgb, currentColor 6%, transparent);
       }
       .agy-wr-dot {
         width: 6px;
@@ -1524,6 +2199,9 @@
       config.enabled = !config.enabled;
       applyConfig(config, true);
     };
+    btnCensorHead = document.createElement('button');
+    btnCensorHead.type = 'button';
+    btnCensorHead.onclick = () => toggleCensorQuick();
     btnPeek = document.createElement('button');
     btnPeek.type = 'button';
     btnPeek.onclick = () => {
@@ -1541,6 +2219,7 @@
     closeBtn.textContent = '×';
     closeBtn.onclick = () => setPanelOpen(false);
     headActions.appendChild(btnEnabled);
+    headActions.appendChild(btnCensorHead);
     headActions.appendChild(btnPeek);
     headActions.appendChild(closeBtn);
     head.appendChild(title);
@@ -1556,6 +2235,14 @@
       updateTabsUI();
       renderRulesList();
     };
+    tabCensorBtn = document.createElement('button');
+    tabCensorBtn.type = 'button';
+    tabCensorBtn.onclick = () => {
+      activeTab = 'censor';
+      updateTabsUI();
+      renderCensorList();
+      updateCensorStyleUI();
+    };
     tabHitsBtn = document.createElement('button');
     tabHitsBtn.type = 'button';
     tabHitsBtn.onclick = () => {
@@ -1564,6 +2251,7 @@
       renderHitsList();
     };
     tabs.appendChild(tabRulesBtn);
+    tabs.appendChild(tabCensorBtn);
     tabs.appendChild(tabHitsBtn);
 
     // ---- View 1: Rules ----
@@ -1711,7 +2399,196 @@
     rulesViewEl.appendChild(formEl);
     rulesViewEl.appendChild(listEl);
 
-    // ---- View 2: Live Hits ----
+    // ---- View 2: Censor Mode ----
+    censorViewEl = document.createElement('div');
+    censorViewEl.className = 'agy-wr-view';
+    censorViewEl.style.display = 'none';
+
+    const censorToolbar = document.createElement('div');
+    censorToolbar.className = 'agy-wr-toolbar';
+
+    const censorSearchInput = document.createElement('input');
+    censorSearchInput.className = 'agy-wr-search';
+    censorSearchInput.placeholder = '搜索打码词（点词条可修改）...';
+    stopKeyBubble(censorSearchInput);
+    censorSearchInput.addEventListener('input', () => {
+      censorSearchQuery = censorSearchInput.value;
+      renderCensorList();
+    });
+
+    openAddCensorBtnEl = document.createElement('button');
+    openAddCensorBtnEl.type = 'button';
+    openAddCensorBtnEl.className = 'agy-wr-primary-btn';
+    openAddCensorBtnEl.style.flexShrink = '0';
+    openAddCensorBtnEl.textContent = '+ 添加打码';
+    openAddCensorBtnEl.onclick = () => {
+      if (censorFormExpanded) {
+        resetCensorForm(true);
+      } else {
+        resetCensorForm(false);
+        setCensorFormExpanded(true);
+        setTimeout(() => censorTargetInputEl?.focus(), 30);
+      }
+    };
+
+    censorToolbar.appendChild(censorSearchInput);
+    censorToolbar.appendChild(openAddCensorBtnEl);
+
+    censorFormEl = document.createElement('div');
+    censorFormEl.className = 'agy-wr-form';
+
+    const censorFormHead = document.createElement('div');
+    censorFormHead.className = 'agy-wr-form-head';
+    censorFormTitleEl = document.createElement('span');
+    censorFormTitleEl.className = 'agy-wr-form-title';
+    censorFormTitleEl.textContent = '添加打码词（角色/主角名等）';
+    censorFormHead.appendChild(censorFormTitleEl);
+
+    censorTargetInputEl = document.createElement('input');
+    censorTargetInputEl.className = 'agy-wr-input';
+    censorTargetInputEl.placeholder = '要打码的角色名 / 主角名 / 敏感词';
+    stopKeyBubble(censorTargetInputEl);
+    censorTargetInputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        commitCensorForm();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        resetCensorForm(true);
+      }
+    });
+
+    const styleChips = document.createElement('div');
+    styleChips.className = 'agy-wr-chips';
+    for (const [s, label] of Object.entries(CENSOR_STYLE_LABELS)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.onclick = () => {
+        activeCensorStyle = s;
+        updateCensorStyleUI();
+      };
+      censorStyleBtns[s] = b;
+      styleChips.appendChild(b);
+    }
+
+    censorMaskRowEl = document.createElement('div');
+    censorMaskRowEl.className = 'agy-wr-field-row';
+    censorMaskInputEl = document.createElement('input');
+    censorMaskInputEl.className = 'agy-wr-input';
+    censorMaskInputEl.value = '[已打码]';
+    censorMaskInputEl.placeholder = '替代文字（如 [主角] / 某人）';
+    stopKeyBubble(censorMaskInputEl);
+    censorMaskInputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        commitCensorForm();
+      }
+    });
+    censorMaskRowEl.appendChild(censorMaskInputEl);
+
+    censorImageWrapEl = document.createElement('div');
+    censorImageWrapEl.style.display = 'none';
+    censorImageWrapEl.style.flexDirection = 'column';
+    censorImageWrapEl.style.gap = '5px';
+
+    const imgRow = document.createElement('div');
+    imgRow.className = 'agy-wr-field-row';
+    const uploadImgBtn = document.createElement('button');
+    uploadImgBtn.type = 'button';
+    uploadImgBtn.className = 'agy-wr-sub-btn';
+    uploadImgBtn.textContent = '选本地图';
+    uploadImgBtn.onclick = () => {
+      const fi = document.createElement('input');
+      fi.type = 'file';
+      fi.accept = 'image/*';
+      fi.onchange = async () => {
+        const f = fi.files?.[0];
+        if (!f) return;
+        try {
+          currentCensorImageData = await compressImageFileToDataUrl(f);
+          if (censorImageInputEl) censorImageInputEl.value = '';
+          renderCensorImagePreview();
+          showToast('已载入打码图片');
+        } catch {
+          showToast('读取图片失败');
+        }
+      };
+      fi.click();
+    };
+    censorImageInputEl = document.createElement('input');
+    censorImageInputEl.className = 'agy-wr-input';
+    censorImageInputEl.placeholder = '或粘贴图片链接（按行高自动缩放）';
+    stopKeyBubble(censorImageInputEl);
+    censorImageInputEl.addEventListener('input', () => {
+      if (censorImageInputEl.value.trim()) currentCensorImageData = '';
+      renderCensorImagePreview();
+    });
+    censorImageInputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        commitCensorForm();
+      }
+    });
+    imgRow.appendChild(uploadImgBtn);
+    imgRow.appendChild(censorImageInputEl);
+
+    censorImagePreviewEl = document.createElement('div');
+    censorImagePreviewEl.className = 'agy-wr-img-preview';
+
+    censorImageWrapEl.appendChild(imgRow);
+    censorImageWrapEl.appendChild(censorImagePreviewEl);
+
+    const censorFormFoot = document.createElement('div');
+    censorFormFoot.className = 'agy-wr-form-foot';
+    const censorModeChips = document.createElement('div');
+    censorModeChips.className = 'agy-wr-chips';
+    for (const [m, label] of [['text', '普通'], ['simple', '通配'], ['regex', '正则']]) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.onclick = () => {
+        activeCensorMode = m;
+        updateCensorStyleUI();
+      };
+      censorModeBtns[m] = b;
+      censorModeChips.appendChild(b);
+    }
+
+    const censorSubmitGroup = document.createElement('div');
+    censorSubmitGroup.className = 'agy-wr-chips';
+    censorCancelBtnEl = document.createElement('button');
+    censorCancelBtnEl.type = 'button';
+    censorCancelBtnEl.className = 'agy-wr-chip';
+    censorCancelBtnEl.textContent = '取消';
+    censorCancelBtnEl.onclick = () => resetCensorForm(true);
+
+    censorSaveBtnEl = document.createElement('button');
+    censorSaveBtnEl.type = 'button';
+    censorSaveBtnEl.className = 'agy-wr-primary-btn';
+    censorSaveBtnEl.textContent = '加入打码';
+    censorSaveBtnEl.onclick = commitCensorForm;
+
+    censorSubmitGroup.appendChild(censorCancelBtnEl);
+    censorSubmitGroup.appendChild(censorSaveBtnEl);
+    censorFormFoot.appendChild(censorModeChips);
+    censorFormFoot.appendChild(censorSubmitGroup);
+
+    censorFormEl.appendChild(censorFormHead);
+    censorFormEl.appendChild(censorTargetInputEl);
+    censorFormEl.appendChild(styleChips);
+    censorFormEl.appendChild(censorMaskRowEl);
+    censorFormEl.appendChild(censorImageWrapEl);
+    censorFormEl.appendChild(censorFormFoot);
+
+    censorListEl = document.createElement('div');
+    censorListEl.className = 'agy-wr-list';
+
+    censorViewEl.appendChild(censorToolbar);
+    censorViewEl.appendChild(censorFormEl);
+    censorViewEl.appendChild(censorListEl);
+
+    // ---- View 3: Live Hits ----
     hitsViewEl = document.createElement('div');
     hitsViewEl.className = 'agy-wr-view';
     hitsViewEl.style.display = 'none';
@@ -1748,8 +2625,18 @@
               added += 1;
             }
           }
+          let addedCensor = 0;
+          if (parsed?.censor && Array.isArray(parsed.censor.rules)) {
+            for (const cr of parsed.censor.rules) {
+              const nr = normalizeCensorRule(cr);
+              if (nr.target && !config.censor.rules.some((x) => x.target === nr.target && x.mode === nr.mode)) {
+                config.censor.rules.push(nr);
+                addedCensor += 1;
+              }
+            }
+          }
           applyConfig(config, true);
-          showToast(`导入新增 ${added} 条`);
+          showToast(addedCensor > 0 ? `导入新增 ${added} 词 + ${addedCensor} 打码` : `导入新增 ${added} 条`);
         } catch {
           showToast('JSON 格式无效');
         }
@@ -1808,8 +2695,30 @@
     panelEl.appendChild(head);
     panelEl.appendChild(tabs);
     panelEl.appendChild(rulesViewEl);
+    panelEl.appendChild(censorViewEl);
     panelEl.appendChild(hitsViewEl);
     panelEl.appendChild(foot);
+
+    dockEl = document.createElement('div');
+    dockEl.className = 'agy-wr-dock';
+
+    quickCensorPillEl = document.createElement('button');
+    quickCensorPillEl.type = 'button';
+    quickCensorPillEl.className = 'agy-wr-censor-pill';
+    quickCensorDotEl = document.createElement('span');
+    quickCensorDotEl.className = 'agy-wr-dot off';
+    quickCensorTextEl = document.createElement('span');
+    quickCensorPillEl.appendChild(quickCensorDotEl);
+    quickCensorPillEl.appendChild(quickCensorTextEl);
+    quickCensorPillEl.onclick = () => {
+      if (dockEl._justDragged) return;
+      toggleCensorQuick();
+    };
+    quickCensorPillEl.oncontextmenu = (e) => {
+      e.preventDefault();
+      activeTab = 'censor';
+      setPanelOpen(true);
+    };
 
     pillEl = document.createElement('button');
     pillEl.type = 'button';
@@ -1820,19 +2729,23 @@
     pillEl.appendChild(dotEl);
     pillEl.appendChild(pillTextEl);
     pillEl.onclick = () => {
-      if (pillEl._justDragged) return;
+      if (dockEl._justDragged) return;
       setPanelOpen(!panelOpen);
     };
 
+    dockEl.appendChild(quickCensorPillEl);
+    dockEl.appendChild(pillEl);
+
     shadowRoot.appendChild(panelEl);
-    shadowRoot.appendChild(pillEl);
+    shadowRoot.appendChild(dockEl);
     document.body.appendChild(hostEl);
 
-    makePillDraggable(hostEl, pillEl);
+    makePillDraggable(hostEl, dockEl);
     renderReplPreview();
     updateToggles();
     updateTabsUI();
     renderRulesList();
+    renderCensorList();
     updatePillBadge();
   }
 
@@ -1904,6 +2817,7 @@
     try {
       if (typeof GM_registerMenuCommand === 'function') {
         GM_registerMenuCommand('打开/关闭 正文净词表', () => setPanelOpen(!panelOpen));
+        GM_registerMenuCommand('一键切换 截图打码模式', () => toggleCensorQuick());
         GM_registerMenuCommand('切换 原文透视', () => {
           peekOriginal = !peekOriginal;
           gmSetJson(PEEK_KEY, peekOriginal);
