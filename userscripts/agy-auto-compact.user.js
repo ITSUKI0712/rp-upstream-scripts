@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Antigravity Auto Compact (反重力缓存水位提醒)
 // @namespace    https://gist.github.com/Anyno001/712983709d1c630709f0e0aed0dce505
-// @version      1.0.7
-// @description  适配 Agy-RP 的网页/手机端缓存水位监测与快捷操作脚本：默认 180K 水位（支持快捷切换、自选输入与全局默认），默认流光提示不弹窗（可随时开启弹窗），自动跟随 oat-cream 皮肤主题与 QR 输入框工具栏，提供「发送存档指令」「复制续档指令」「发送原生大总结」一键快捷操作。
+// @version      1.0.8
+// @description  适配 Agy-RP 的网页/手机端缓存水位监测与快捷操作脚本：默认 180K 水位（支持快捷切换、自选输入与全局默认），以胶囊流光提示水位，自动跟随 oat-cream 皮肤主题与 QR 输入框工具栏，提供「发送存档指令」「复制续档指令」「发送原生大总结」一键快捷操作。
 // @author       Antigravity Auto Compact (Agy-RP Edition)
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/agy-auto-compact.user.js
 // @downloadURL  https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/agy-auto-compact.user.js
@@ -68,9 +68,8 @@
 
   function defaultPrefs() {
     return {
-      version: 3,
+      version: 4,
       defaultThreshold: DEFAULT_THRESHOLD,
-      notifyOnThreshold: false,
       saveBeforeCompact: true,
       countdownSec: 5,
       saveCommand: DEFAULT_SAVE_COMMAND,
@@ -107,15 +106,14 @@
   function normalizePrefs(raw) {
     const base = defaultPrefs();
     if (!raw || typeof raw !== 'object') return base;
-    const rawVer = Number(raw.version || 0);
     const merged = {
       ...base,
       ...raw,
-      version: 3,
+      version: 4,
       defaultThreshold: clampThreshold(raw.defaultThreshold || DEFAULT_THRESHOLD),
-      notifyOnThreshold: rawVer < 3 ? false : Boolean(raw.notifyOnThreshold),
       conversations: raw.conversations && typeof raw.conversations === 'object' ? raw.conversations : {},
     };
+    delete merged.notifyOnThreshold;
     if (!merged.saveCommand || LEGACY_SAVE_COMMANDS.has(merged.saveCommand)) {
       merged.saveCommand = DEFAULT_SAVE_COMMAND;
     }
@@ -132,7 +130,7 @@
   const frameSyncedRev = new Map();
 
   function savePrefs(broadcast = true) {
-    prefs.version = 3;
+    prefs.version = 4;
     prefsRevision += 1;
     gmSetJson(STORAGE_KEY, prefs);
     if (broadcast) broadcastPrefs();
@@ -265,7 +263,7 @@
   let wasGenerating = false;
   let lastSeenCid = '';
   let pipelineAbort = null;
-  let pipelineStage = ''; // '' | 'notify' | 'countdown' | 'saving' | 'compacting'
+  let pipelineStage = ''; // '' | 'countdown' | 'saving' | 'compacting'
   let pipelineCid = '';
   let countdownTimer = null;
   let countdownRemain = 0;
@@ -773,14 +771,7 @@
     }
   }
 
-  function openWatermarkAlert(snap) {
-    if (pipelineStage || pipelineAbort) return;
-    pipelineStage = 'notify';
-    pipelineCid = snap.cid;
-    reportStateToTop();
-  }
-
-  function startCountdownBanner(snap) {
+  function startAutoCountdown(snap) {
     if (pipelineStage || pipelineAbort) return;
     const sec = Math.max(0, Number(prefs.countdownSec ?? 5));
     if (sec === 0) {
@@ -790,7 +781,7 @@
     pipelineStage = 'countdown';
     pipelineCid = snap.cid;
     countdownRemain = sec;
-    reportStateToTop();
+    reportStateToTop(`已达水位，${sec} 秒后自动处理（点底部按钮可取消）`);
 
     countdownTimer = setInterval(() => {
       const cur = readTokenSnapshot();
@@ -859,18 +850,10 @@
 
     const cfg = resolveConfig(snap.cid, snap.maxCtx);
 
-    if (pipelineStage === 'notify' && (snap.used < cfg.threshold || !prefs.notifyOnThreshold)) {
-      pipelineStage = '';
-      pipelineCid = '';
-      reportStateToTop();
-    }
-
     if (pipelineStage || pipelineAbort) return;
     if (snap.used <= 0) return;
 
-    const wantAuto = cfg.enabled;
-    const wantNotify = Boolean(prefs.notifyOnThreshold);
-    if (!wantAuto && !wantNotify) return;
+    if (!cfg.enabled) return;
 
     let st = convoLockMap.get(snap.cid);
     if (!st) {
@@ -891,19 +874,15 @@
 
     if (Date.now() - lastBusyAt < 2500) return;
 
-    if (wantAuto) {
-      if (Date.now() - lastUserTypingAt < 3500 || !isComposerEmpty(inputEl)) return;
-      startCountdownBanner(snap);
-    } else {
-      openWatermarkAlert(snap);
-    }
+    if (Date.now() - lastUserTypingAt < 3500 || !isComposerEmpty(inputEl)) return;
+    startAutoCountdown(snap);
   }
 
   document.addEventListener('keydown', (e) => {
     const inputEl = getComposerInput();
     if (inputEl && (e.target === inputEl || inputEl.contains(e.target))) {
       lastUserTypingAt = Date.now();
-      if (pipelineStage && pipelineStage !== 'notify') {
+      if (pipelineStage) {
         abortPipeline('检测到你在打字，已让路取消');
       }
     }
@@ -915,7 +894,7 @@
   // =========================================================
   // PART 2: 顶层 UI 帧（Shadow DOM · 自动联动 oat-cream 皮肤色板）
   // =========================================================
-  let shadowRoot, hostEl, pillEl, dotEl, pillTextEl, panelEl, alertBannerEl, toastEl;
+  let shadowRoot, hostEl, pillEl, dotEl, pillTextEl, panelEl, toastEl;
   let toastTimer = null;
   let panelOpen = false;
   let foldOpen = false;
@@ -1016,7 +995,7 @@
   }
 
   function computeShimmerState(used, threshold, stage) {
-    if (stage === 'notify' || stage === 'countdown' || stage === 'saving' || stage === 'compacting') return 'reached';
+    if (stage === 'countdown' || stage === 'saving' || stage === 'compacting') return 'reached';
     if (!threshold || used <= 0) return '';
     const ratio = used / threshold;
     if (ratio >= 1) return 'reached';
@@ -1044,7 +1023,7 @@
         ? `已达设定水位（${ratioLabel}），点击处理`
         : `缓存水位监测（${ratioLabel}）`,
       order: 44,
-      online: Boolean(cfg.enabled || prefs.notifyOnThreshold || liveInfo.pipelineStage),
+      online: Boolean(cfg.enabled || liveInfo.pipelineStage),
       badge: liveInfo.pipelineStage === 'countdown' ? liveInfo.countdownRemain : 0,
       icon: '',
       shimmer,
@@ -1149,87 +1128,6 @@
       @keyframes acPulse {
         0%, 100% { transform: scale(1); opacity: 1; }
         50% { transform: scale(1.38); opacity: 0.5; }
-      }
-
-      /* 顶部到线提醒卡（自动联动 oat-cream 皮肤色板） */
-      .ac-alert {
-        position: fixed;
-        left: 50%;
-        top: calc(14px + env(safe-area-inset-top, 0px));
-        transform: translateX(-50%) translateY(-14px);
-        width: min(360px, calc(100vw - 24px));
-        padding: 13px 14px;
-        border-radius: 18px;
-        background: var(--cream-popover, rgba(251, 252, 249, 0.98));
-        color: var(--cream-text, #26302c);
-        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.16);
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
-        display: none;
-        flex-direction: column;
-        gap: 9px;
-        opacity: 0;
-        transition: opacity 0.2s ease, transform 0.2s ease;
-      }
-      .ac-alert.open {
-        display: flex;
-        opacity: 1;
-        transform: translateX(-50%) translateY(0);
-      }
-      .ac-alert-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-      }
-      .ac-alert-title {
-        font-size: 13.5px;
-        font-weight: 650;
-        color: var(--cream-strong, var(--cream-text, inherit));
-      }
-      .ac-alert-count {
-        padding: 2px 9px;
-        border-radius: 999px;
-        font-size: 11.5px;
-        font-weight: 650;
-        background: rgba(240, 211, 102, 0.34);
-        color: inherit;
-        font-variant-numeric: tabular-nums;
-        white-space: nowrap;
-      }
-      .ac-alert-sub {
-        font-size: 11.5px;
-        color: var(--cream-text-sub, var(--cream-text-muted, inherit));
-        opacity: 0.84;
-      }
-      .ac-alert-grid-primary {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 6px;
-      }
-      .ac-alert-grid-secondary {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 6px;
-      }
-      .ac-alert-btn {
-        min-height: 34px;
-        padding: 0 6px;
-        border-radius: 11px;
-        font-size: 11.5px;
-        font-weight: 600;
-        cursor: pointer;
-        background: color-mix(in srgb, currentColor 7%, transparent);
-        color: inherit;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .ac-alert-btn.primary {
-        background: var(--cream-accent-soft, color-mix(in srgb, var(--cream-accent, #528974) 24%, transparent));
-      }
-      .ac-alert-btn.soft {
-        background: color-mix(in srgb, var(--cream-accent, #528974) 13%, transparent);
       }
 
       /* 设置与快捷操作浮层（自适应手机/电脑宽度） */
@@ -1582,133 +1480,6 @@
     return row;
   }
 
-  function renderAlertBanner() {
-    if (!alertBannerEl) return;
-    const stage = liveInfo.pipelineStage;
-    if (stage === 'notify' && !prefs.notifyOnThreshold) {
-      alertBannerEl.classList.remove('open');
-      return;
-    }
-    if (stage !== 'notify' && stage !== 'countdown' && stage !== 'saving' && stage !== 'compacting') {
-      alertBannerEl.classList.remove('open');
-      return;
-    }
-
-    const cfg = resolveConfig(liveInfo.cid, liveInfo.maxCtx);
-    clearEl(alertBannerEl);
-
-    const head = makeEl('div', 'ac-alert-head');
-    const title = makeEl('span', 'ac-alert-title');
-    const badge = makeEl('span', 'ac-alert-count');
-    const sub = makeEl('div', 'ac-alert-sub');
-
-    if (stage === 'notify') {
-      title.textContent = '已达设定水位';
-      badge.textContent = `${formatK(liveInfo.used)} / ${formatK(cfg.threshold)}`;
-      sub.textContent = '建议先存档再去新窗口续档，或直接触发原生大总结';
-    } else if (stage === 'countdown') {
-      title.textContent = '即将自动处理';
-      badge.textContent = `${liveInfo.countdownRemain}s`;
-      sub.textContent = `当前 ${formatK(liveInfo.used)} / 水位 ${formatK(cfg.threshold)}，倒计时结束后将${prefs.saveBeforeCompact ? '先存档再发送原生大总结' : '直接发送原生大总结'}`;
-    } else if (stage === 'saving') {
-      title.textContent = '正在发送存档指令';
-      badge.textContent = '存档中';
-      sub.textContent = '等待落盘完成…';
-    } else {
-      title.textContent = '正在发送原生大总结';
-      badge.textContent = '压缩中';
-      sub.textContent = '正在触发系统自带压缩命令…';
-    }
-
-    head.append(title, badge);
-    alertBannerEl.append(head, sub);
-
-    if (stage === 'notify') {
-      const row1 = makeEl('div', 'ac-alert-grid-primary');
-
-      const btnSave = makeEl('button', 'ac-alert-btn primary', '发送存档指令');
-      btnSave.type = 'button';
-      btnSave.addEventListener('click', () => {
-        sendCommandToChatFrames({ action: 'save-only' });
-      });
-
-      const btnResume = makeEl('button', 'ac-alert-btn soft', '复制续档指令');
-      btnResume.type = 'button';
-      btnResume.addEventListener('click', () => {
-        handleCopyResumeCommand();
-      });
-
-      const btnCompact = makeEl('button', 'ac-alert-btn', '发送原生大总结');
-      btnCompact.type = 'button';
-      btnCompact.addEventListener('click', () => {
-        sendCommandToChatFrames({ action: 'compact-only' });
-      });
-
-      row1.append(btnSave, btnResume, btnCompact);
-
-      const row2 = makeEl('div', 'ac-alert-grid-secondary');
-      const btnSnooze = makeEl('button', 'ac-alert-btn', '推迟 +20K');
-      btnSnooze.type = 'button';
-      btnSnooze.addEventListener('click', () => {
-        if (liveInfo.cid) {
-          prefs.conversations[liveInfo.cid] = {
-            ...(prefs.conversations[liveInfo.cid] || {}),
-            snoozeUntilTokens: Math.max(liveInfo.used, cfg.threshold) + 20000,
-          };
-          savePrefs(true);
-        }
-        sendCommandToChatFrames({ action: 'snooze', notice: '已推迟 +20K 再提醒' });
-      });
-
-      const btnDismiss = makeEl('button', 'ac-alert-btn', '忽略本次');
-      btnDismiss.type = 'button';
-      btnDismiss.addEventListener('click', () => {
-        sendCommandToChatFrames({ action: 'dismiss', notice: '已收起本次提醒' });
-      });
-
-      row2.append(btnSnooze, btnDismiss);
-      alertBannerEl.append(row1, row2);
-    } else if (stage === 'countdown') {
-      const row = makeEl('div', 'ac-alert-grid-primary');
-      const btnNow = makeEl('button', 'ac-alert-btn primary', '立即执行');
-      btnNow.type = 'button';
-      btnNow.addEventListener('click', () => {
-        sendCommandToChatFrames({ action: 'run-now', withSave: prefs.saveBeforeCompact, compactAfter: true });
-      });
-
-      const btnSnooze = makeEl('button', 'ac-alert-btn', '推迟 +20K');
-      btnSnooze.type = 'button';
-      btnSnooze.addEventListener('click', () => {
-        if (liveInfo.cid) {
-          prefs.conversations[liveInfo.cid] = {
-            ...(prefs.conversations[liveInfo.cid] || {}),
-            snoozeUntilTokens: Math.max(liveInfo.used, cfg.threshold) + 20000,
-          };
-          savePrefs(true);
-        }
-        sendCommandToChatFrames({ action: 'snooze', notice: '已推迟 +20K 再提醒' });
-      });
-
-      const btnCancel = makeEl('button', 'ac-alert-btn', '本次取消');
-      btnCancel.type = 'button';
-      btnCancel.addEventListener('click', () => {
-        sendCommandToChatFrames({ action: 'dismiss', notice: '已取消本次自动处理' });
-      });
-
-      row.append(btnNow, btnSnooze, btnCancel);
-      alertBannerEl.appendChild(row);
-    } else {
-      const btnStop = makeEl('button', 'ac-alert-btn', '取消当前操作');
-      btnStop.type = 'button';
-      btnStop.addEventListener('click', () => {
-        sendCommandToChatFrames({ action: 'abort', notice: '已中止当前操作' });
-      });
-      alertBannerEl.appendChild(btnStop);
-    }
-
-    alertBannerEl.classList.add('open');
-  }
-
   function updatePillAndDock() {
     if (!pillEl || !dotEl || !pillTextEl) return;
     const cfg = resolveConfig(liveInfo.cid, liveInfo.maxCtx);
@@ -1730,7 +1501,6 @@
       pillTextEl.textContent = ratioLabel;
     }
 
-    renderAlertBanner();
     registerToQrDock();
     syncFabVisibility();
   }
@@ -1841,22 +1611,8 @@
     levelCard.appendChild(inputRow);
     panelEl.appendChild(levelCard);
 
-    // 核心提醒开关
-    panelEl.appendChild(
-      makeSwitchRow('到线时弹窗提醒', '关闭时仅流光提示，开启后到线弹出顶部卡片', Boolean(prefs.notifyOnThreshold), () => {
-        prefs.notifyOnThreshold = !prefs.notifyOnThreshold;
-        if (!prefs.notifyOnThreshold && liveInfo.pipelineStage === 'notify') {
-          liveInfo.pipelineStage = '';
-          sendCommandToChatFrames({ action: 'dismiss' });
-        }
-        savePrefs(true);
-        updatePillAndDock();
-        renderPanel();
-      })
-    );
-
     // 三大快捷按钮
-    if (liveInfo.pipelineStage && liveInfo.pipelineStage !== 'notify') {
+    if (liveInfo.pipelineStage) {
       const actions = makeEl('div', 'ac-actions-1');
       const btnStop = makeEl('button', 'ac-btn warn full', '取消当前操作');
       btnStop.type = 'button';
@@ -1919,7 +1675,7 @@
     );
 
     foldBody.appendChild(
-      makeSwitchRow('自动执行前弹 5 秒倒计时', '关掉则在全自动开启时直接执行', prefs.countdownSec > 0, () => {
+      makeSwitchRow('自动执行前等待 5 秒倒计时', '在底部按钮显示 5 秒倒计时，关掉则直接执行', prefs.countdownSec > 0, () => {
         prefs.countdownSec = prefs.countdownSec > 0 ? 0 : 5;
         savePrefs(true);
         renderPanel();
@@ -1964,7 +1720,6 @@
     style.textContent = getShadowCss();
     shadowRoot.appendChild(style);
 
-    alertBannerEl = makeEl('div', 'ac-alert');
     panelEl = makeEl('div', 'ac-panel');
 
     pillEl = makeEl('button', 'ac-pill');
@@ -1976,7 +1731,7 @@
 
     toastEl = makeEl('div', 'ac-toast');
 
-    shadowRoot.append(alertBannerEl, panelEl, pillEl, toastEl);
+    shadowRoot.append(panelEl, pillEl, toastEl);
     document.body.appendChild(hostEl);
 
     makePillDraggable(hostEl, pillEl);
@@ -1992,15 +1747,7 @@
 
     if (data.type === 'agy-ac-sync-prefs' && data.prefs) {
       prefs = normalizePrefs(data.prefs);
-      if (!prefs.notifyOnThreshold && pipelineStage === 'notify') {
-        pipelineStage = '';
-        pipelineCid = '';
-        reportStateToTop();
-      }
       if (IS_TOP) {
-        if (!prefs.notifyOnThreshold && liveInfo.pipelineStage === 'notify') {
-          liveInfo.pipelineStage = '';
-        }
         updatePillAndDock();
         if (panelOpen) renderPanel();
       }
@@ -2041,7 +1788,7 @@
       }
       const nextCid = data.cid || liveInfo.cid;
       const cidChanged = Boolean(data.cid && liveInfo.cid && data.cid !== liveInfo.cid);
-      const nextStage = (data.pipelineStage === 'notify' && !prefs.notifyOnThreshold) ? '' : (data.pipelineStage || '');
+      const nextStage = data.pipelineStage || '';
       const changed =
         nextCid !== liveInfo.cid ||
         Number(data.used || 0) !== liveInfo.used ||
@@ -2095,15 +1842,7 @@
         try {
           const parsed = typeof newVal === 'string' ? JSON.parse(newVal) : newVal;
           prefs = normalizePrefs(parsed);
-          if (!prefs.notifyOnThreshold && pipelineStage === 'notify') {
-            pipelineStage = '';
-            pipelineCid = '';
-            reportStateToTop();
-          }
           if (IS_TOP) {
-            if (!prefs.notifyOnThreshold && liveInfo.pipelineStage === 'notify') {
-              liveInfo.pipelineStage = '';
-            }
             updatePillAndDock();
             if (panelOpen) renderPanel();
           }
