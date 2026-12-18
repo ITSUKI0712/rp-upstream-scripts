@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Oat Cream Reader (燕麦鼠尾草阅读样式)
 // @namespace    https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60
-// @version      0.9.8.5
+// @version      0.9.8.6
 // @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 羊皮手记 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑丝绒九套主题，支持 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、字号全局/仅对话切换、弹窗底色保护、台词高亮与 MCP 跑团面板联动
 // @author       Custom Cream UI
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
@@ -3244,6 +3244,7 @@
       'word-rewrite': '净词',
       'story-platform': '月台',
       'story-platform-tts': '朗读',
+      heartbeat: '保活',
       igs: 'IGS'
     };
     if (known[id]) return known[id];
@@ -3398,10 +3399,11 @@
       ? 'near'
       : '';
 
-    if (maxShimmer && !document.getElementById('agy-qr-dock-fx-style')) {
+    if (!document.getElementById('agy-qr-dock-fx-style')) {
       const fx = document.createElement('style');
       fx.id = 'agy-qr-dock-fx-style';
       fx.textContent = [
+        `#${QR_DOCK_ID} ::-webkit-scrollbar{display:none !important;width:0 !important;height:0 !important;}`,
         '@keyframes agyQrShimmerFlow{0%{background-position:220% 50%}100%{background-position:-40% 50%}}',
         '@keyframes agyQrGlowPulse{0%,100%{box-shadow:0 2px 10px rgba(245,211,92,0.34),0 0 0 0 rgba(245,211,92,0.18)}50%{box-shadow:0 3px 16px rgba(245,211,92,0.58),0 0 12px 2px rgba(250,226,128,0.34)}}'
       ].join('');
@@ -3452,9 +3454,7 @@
       'gap:6px !important',
       'padding:0 4px !important',
       'box-sizing:border-box !important',
-      'overflow-x:auto !important',
-      'overflow-y:visible !important',
-      'scrollbar-width:none !important',
+      'overflow:hidden !important',
       'pointer-events:none !important',
       'background:transparent !important',
       `color-scheme:${csLock} !important`,
@@ -3543,7 +3543,8 @@
       }, inner);
     };
 
-    const children = [];
+    const scrollItems = [];
+    let collapseBtn = null;
 
     if (effectiveCollapsed) {
       // 收起状态：左侧「工具栏」收纳未勾选按钮，右侧并排显示勾选留在外面的按钮
@@ -3577,7 +3578,7 @@
         ].join(';'), { text: collapsedUnread > 99 ? '99+' : String(collapsedUnread) }));
       }
       const collapsedCss = collapsedShimmer ? `${pillCss};${buildShimmerExtraCss(collapsedShimmer)}` : pillCss;
-      children.push(makeEl('button', collapsedCss, {
+      scrollItems.push(makeEl('button', collapsedCss, {
         type: 'button',
         title: collapsedShimmer === 'reached' ? '有水位线提醒，点击展开工具栏' : '展开输入框工具栏',
         onclick: (e) => {
@@ -3587,16 +3588,16 @@
       }, collapsedInner));
 
       for (const pinned of pinnedEntries) {
-        children.push(buildEntryBtn(pinned));
+        scrollItems.push(buildEntryBtn(pinned));
       }
     } else {
-      // 展开状态：整组按顺序居中并排
+      // 展开状态：胶囊区独立横向可滑（未超宽时居中、超宽时从最左完整显示），右侧常驻收纳按钮永不挤出
       for (const entry of allEntries) {
-        children.push(buildEntryBtn(entry));
+        scrollItems.push(buildEntryBtn(entry));
       }
 
       if (collapsedEntries.length > 0 && allEntries.length > 1) {
-        children.push(makeEl('button', [
+        collapseBtn = makeEl('button', [
           'pointer-events:auto !important',
           'display:inline-flex !important',
           'align-items:center !important',
@@ -3612,6 +3613,7 @@
           'line-height:1 !important',
           'cursor:pointer !important',
           'flex-shrink:0 !important',
+          `box-shadow:${t.mode === 'dark' ? '0 2px 8px rgba(0,0,0,0.34)' : '0 1px 6px rgba(60,72,96,0.10)'} !important`,
           `color-scheme:${csLock} !important`,
           'forced-color-adjust:none !important'
         ].join(';'), {
@@ -3622,11 +3624,30 @@
             e.stopPropagation();
             setQrDockCollapsed(true);
           }
-        }));
+        });
       }
     }
 
-    bar.replaceChildren(...children);
+    const scrollTrack = makeEl('div', [
+      'pointer-events:auto !important',
+      'display:flex !important',
+      'align-items:center !important',
+      'gap:6px !important',
+      'flex:0 1 auto !important',
+      'min-width:0 !important',
+      'max-width:100% !important',
+      'height:28px !important',
+      'padding:0 2px !important',
+      'box-sizing:border-box !important',
+      'overflow-x:auto !important',
+      'overflow-y:hidden !important',
+      'scrollbar-width:none !important',
+      '-webkit-overflow-scrolling:touch !important',
+      'background:transparent !important'
+    ].join(';'), null, scrollItems);
+
+    const barChildren = collapseBtn ? [scrollTrack, collapseBtn] : [scrollTrack];
+    bar.replaceChildren(...barChildren);
     syncQrDockPosition();
   }
 
