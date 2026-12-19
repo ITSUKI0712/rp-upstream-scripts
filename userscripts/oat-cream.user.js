@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Oat Cream Reader (燕麦鼠尾草阅读样式)
 // @namespace    https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60
-// @version      0.9.8.6
+// @version      0.9.8.7
 // @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 羊皮手记 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑丝绒九套主题，支持 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、字号全局/仅对话切换、弹窗底色保护、台词高亮与 MCP 跑团面板联动
 // @author       Custom Cream UI
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
@@ -27,7 +27,7 @@
 
   const IS_TOP = window.top === window.self;
   const IS_MCP_APP_FRAME = /\.scf\.usercontent\.goog$/i.test(location.host || '');
-  const SCRIPT_VERSION = '0.9.8.5';
+  const SCRIPT_VERSION = '0.9.8.7';
   const QR_DOCK_ID = 'agy-cream-qr-dock';
   const FRAME_ID = IS_TOP ? 'top' : `sub_${Math.random().toString(36).slice(2, 7)}`;
   const PAGE_WIN = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
@@ -3547,7 +3547,7 @@
     let collapseBtn = null;
 
     if (effectiveCollapsed) {
-      // 收起状态：左侧「工具栏」收纳未勾选按钮，右侧并排显示勾选留在外面的按钮
+      // 收起状态：左侧图标胶囊收纳未勾选按钮，右侧并排显示勾选留在外面的按钮
       const collapsedUnread = collapsedEntries.reduce((sum, it) => sum + (Number(it.badge) || 0), 0);
       const collapsedShimmer = collapsedEntries.some((it) => it.shimmer === 'reached')
         ? 'reached'
@@ -3558,8 +3558,7 @@
       const collapsedIconType = skinInside ? (prefs.enabled ? t.iconType : 'pause') : 'menu';
       const collapsedIconColor = skinInside ? (prefs.enabled ? t.accent : t.textMuted) : t.textSub;
       const collapsedInner = [
-        makeSvg(collapsedIconType, 11, collapsedIconColor),
-        makeEl('span', `color:${t.textSub} !important;background:transparent !important;`, { text: '工具栏' })
+        makeSvg(collapsedIconType, 12, collapsedIconColor)
       ];
       if (collapsedUnread > 0) {
         collapsedInner.push(makeEl('span', [
@@ -3577,9 +3576,14 @@
           'line-height:1 !important'
         ].join(';'), { text: collapsedUnread > 99 ? '99+' : String(collapsedUnread) }));
       }
-      const collapsedCss = collapsedShimmer ? `${pillCss};${buildShimmerExtraCss(collapsedShimmer)}` : pillCss;
+      const collapsedSizeCss = collapsedUnread > 0
+        ? 'min-width:24px !important;padding:0 7px !important;gap:4px !important'
+        : 'width:24px !important;min-width:24px !important;padding:0 !important;gap:0 !important';
+      const collapsedBaseCss = `${pillCss};${collapsedSizeCss}`;
+      const collapsedCss = collapsedShimmer ? `${collapsedBaseCss};${buildShimmerExtraCss(collapsedShimmer)}` : collapsedBaseCss;
       scrollItems.push(makeEl('button', collapsedCss, {
         type: 'button',
+        'aria-label': '展开输入框工具栏',
         title: collapsedShimmer === 'reached' ? '有水位线提醒，点击展开工具栏' : '展开输入框工具栏',
         onclick: (e) => {
           e.stopPropagation();
@@ -4296,7 +4300,7 @@
               })
             ),
             makeEl('div', `font-size:9px !important;line-height:1.35 !important;color:${t.textMuted} !important;background:transparent !important;padding:0 1px !important;`, {
-              text: '未选中的按钮会在点「−」收起后收纳进「工具栏」'
+              text: '未选中的按钮会在点「−」收起后收纳起来'
             })
           ])
         : null;
