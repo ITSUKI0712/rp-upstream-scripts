@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Oat Cream Reader (燕麦鼠尾草阅读样式)
 // @namespace    https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60
-// @version      0.9.8.7
+// @version      0.9.9.1
 // @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 羊皮手记 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑丝绒九套主题，支持 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、字号全局/仅对话切换、弹窗底色保护、台词高亮与 MCP 跑团面板联动
 // @author       Custom Cream UI
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
@@ -27,7 +27,7 @@
 
   const IS_TOP = window.top === window.self;
   const IS_MCP_APP_FRAME = /\.scf\.usercontent\.goog$/i.test(location.host || '');
-  const SCRIPT_VERSION = '0.9.8.7';
+  const SCRIPT_VERSION = '0.9.9.1';
   const QR_DOCK_ID = 'agy-cream-qr-dock';
   const FRAME_ID = IS_TOP ? 'top' : `sub_${Math.random().toString(36).slice(2, 7)}`;
   const PAGE_WIN = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
@@ -801,7 +801,7 @@
           right: 0;
           height: ${t.lace === 'raccoon' ? '11px' : '9px'};
           pointer-events: none;
-          z-index: 99980;
+          z-index: 20;
           background-image: ${laceSvg};
           background-repeat: repeat-x;
           background-position: top center;
@@ -895,7 +895,7 @@
           right: 0;
           height: 8px;
           pointer-events: none;
-          z-index: 99980;
+          z-index: 20;
           background-image: ${PARCHMENT_FILIGREE_SVG};
           background-repeat: repeat-x;
           background-position: top center;
@@ -3446,7 +3446,7 @@
 
     bar.style.cssText = [
       'position:fixed !important',
-      'z-index:99985 !important',
+      'z-index:40 !important',
       'height:28px !important',
       'display:flex !important',
       'align-items:center !important',
