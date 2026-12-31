@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Oat Cream Reader (燕麦鼠尾草阅读样式)
 // @namespace    https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60
-// @version      0.9.9.1
+// @version      0.9.9.2
 // @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 羊皮手记 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑丝绒九套主题，支持 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、字号全局/仅对话切换、弹窗底色保护、台词高亮与 MCP 跑团面板联动
 // @author       Custom Cream UI
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
@@ -27,7 +27,7 @@
 
   const IS_TOP = window.top === window.self;
   const IS_MCP_APP_FRAME = /\.scf\.usercontent\.goog$/i.test(location.host || '');
-  const SCRIPT_VERSION = '0.9.9.1';
+  const SCRIPT_VERSION = '0.9.9.2';
   const QR_DOCK_ID = 'agy-cream-qr-dock';
   const FRAME_ID = IS_TOP ? 'top' : `sub_${Math.random().toString(36).slice(2, 7)}`;
   const PAGE_WIN = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
@@ -715,7 +715,7 @@
       }
     `;
 
-    const composerDockReserveCSS = (!IS_TOP && p.dockMode === 'composer')
+    const composerDockReserveCSS = (!IS_MCP_APP_FRAME && p.dockMode === 'composer')
       ? `
       html body #antigravity\\.agentSidePanelInputBox,
       html body [id="antigravity.agentSidePanelInputBox"] {
@@ -977,7 +977,7 @@
     const smsRad = typeof p.smsRadius === 'number' && Number.isFinite(p.smsRadius) ? p.smsRadius : 18;
     const smsTip = smsRad <= 4 ? 0 : (smsRad <= 10 ? 2 : 3);
 
-    const smsBubbleCSS = (!IS_TOP && p.smsBubble)
+    const smsBubbleCSS = (!IS_MCP_APP_FRAME && p.smsBubble)
       ? `
         @keyframes agy-sms-pop-in {
           0% {
@@ -1358,10 +1358,10 @@
       `
       : '';
 
-    // 有自定义背景壁纸或纸书底图时：让 iframe 里的纯色外层变透明，透出底层固定书页/壁纸（排除弹窗与设置窗口）
-    const customBgTransparencyCSS = (!IS_TOP && hasEffectiveBg)
+    // 有自定义背景壁纸或纸书底图时：让对话容器外层变透明，透出底层固定书页/壁纸（排除弹窗与设置窗口）
+    const customBgTransparencyCSS = (!IS_MCP_APP_FRAME && hasEffectiveBg)
       ? `
-        html, body, #root, #app,
+        html, body, #root, #app, ga-root, .app-container,
         [class*="bg-shell"]:not([role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="dialog"] *, [role="alertdialog"] *, [aria-modal="true"] *),
         [class*="bg-background"]:not([role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="dialog"] *, [role="alertdialog"] *, [aria-modal="true"] *) {
           background-color: transparent !important;
@@ -1424,9 +1424,9 @@
         --cream-font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
 
         /* --- Antigravity iframe 原生核心变量 --- */
-        --background: ${(!IS_TOP && hasEffectiveBg) ? 'transparent' : t.canvas} !important;
+        --background: ${(!IS_MCP_APP_FRAME && hasEffectiveBg) ? 'transparent' : t.canvas} !important;
         --foreground: ${t.text} !important;
-        --shell: ${(!IS_TOP && hasEffectiveBg) ? 'transparent' : t.canvas} !important;
+        --shell: ${(!IS_MCP_APP_FRAME && hasEffectiveBg) ? 'transparent' : t.canvas} !important;
         --sidebar: ${t.sidebar} !important;
         --sidebar-secondary: ${t.sidebarSec} !important;
         --sidebar-muted: ${t.sidebarMuted} !important;
@@ -1575,7 +1575,7 @@
 
       [class*="bg-black"], [class*="bg-zinc-9"], [class*="bg-neutral-9"],
       [class*="bg-gray-9"], [class*="bg-slate-9"]${isDark ? ', [class*="bg-white"]' : ''} {
-        background-color: ${(!IS_TOP && hasEffectiveBg) ? 'transparent' : 'var(--cream-canvas)'} !important;
+        background-color: ${(!IS_MCP_APP_FRAME && hasEffectiveBg) ? 'transparent' : 'var(--cream-canvas)'} !important;
         color: var(--cream-text) !important;
       }
 
@@ -1830,7 +1830,7 @@
   }
 
   function renderBgLayer() {
-    if (IS_TOP || !document.body) return;
+    if (IS_MCP_APP_FRAME || !document.body) return;
     let layer = document.getElementById(BG_LAYER_ID);
     const needLayer = prefs.enabled && (!!customBg || prefs.theme === 'paperbook');
     if (!needLayer) {
@@ -1875,7 +1875,7 @@
   const DLG_HIGHLIGHT_NAMES = ['agy-dlg-speech', 'agy-dlg-quote', 'agy-dlg-alt', 'agy-dlg-alt-quote'];
   const DLG_REGEX = /(“[^“”\n]{1,900}”|「[^「」\n]{1,900}」|『[^『』\n]{1,900}』)/g;
   const DLG_BLOCK_SEL = 'p, li, blockquote, dd, dt, [data-testid="user-message-content"], .whitespace-pre-wrap';
-  const DLG_EXCLUDED_SEL = 'code, pre, kbd, samp, textarea, input, button, select, option, script, style, svg, header, nav, summary, details, [contenteditable="true"], [role="menu"], [role="listbox"], [role="dialog"], [role="button"], [class*="thought" i], [class*="thinking" i], [class*="tool-call" i], [class*="toolCall"], #agy-cream-switcher-host';
+  const DLG_EXCLUDED_SEL = 'code, pre, kbd, samp, textarea, input, button, select, option, script, style, svg, header, nav, aside, summary, details, [contenteditable="true"], [role="menu"], [role="listbox"], [role="dialog"], [role="navigation"], [role="banner"], [role="button"], [class*="thought" i], [class*="thinking" i], [class*="tool-call" i], [class*="toolCall"], #agy-cream-qr-dock, #agy-cream-switcher-host';
   const DLG_SKIP_TAGS = new Set(['CODE', 'PRE', 'KBD', 'SAMP', 'TEXTAREA', 'INPUT', 'BUTTON', 'SELECT', 'OPTION', 'SCRIPT', 'STYLE', 'SVG', 'HEADER', 'NAV', 'SUMMARY', 'DETAILS', 'NOSCRIPT']);
   const DLG_NESTED_BLOCKS = new Set(['P', 'LI', 'BLOCKQUOTE', 'DD', 'DT', 'PRE', 'TABLE', 'UL', 'OL']);
   const SUPPORTS_CSS_HIGHLIGHT = typeof window !== 'undefined' && typeof window.Highlight === 'function' && !!(window.CSS && window.CSS.highlights);
@@ -1953,7 +1953,7 @@
   }
 
   function refreshDialogueHighlights() {
-    if (IS_TOP || !SUPPORTS_CSS_HIGHLIGHT || !document.body) return;
+    if (IS_MCP_APP_FRAME || !SUPPORTS_CSS_HIGHLIGHT || !document.body) return;
     if (!prefs.enabled || prefs.dialogueHighlight === 'off') {
       clearDialogueHighlights();
       return;
@@ -2009,7 +2009,7 @@
   }
 
   function scheduleDialogueRefresh(delayMs) {
-    if (IS_TOP || !SUPPORTS_CSS_HIGHLIGHT) return;
+    if (IS_MCP_APP_FRAME || !SUPPORTS_CSS_HIGHLIGHT) return;
     if (dlgTimer) clearTimeout(dlgTimer);
     dlgTimer = setTimeout(() => {
       dlgTimer = null;
@@ -2028,7 +2028,7 @@
   }
 
   function startDialogueObserver() {
-    if (IS_TOP || dlgObserverStarted || !SUPPORTS_CSS_HIGHLIGHT || !document.body) return;
+    if (IS_MCP_APP_FRAME || dlgObserverStarted || !SUPPORTS_CSS_HIGHLIGHT || !document.body) return;
     dlgObserverStarted = true;
     const obs = new MutationObserver((mutations) => {
       if (!prefs.enabled || prefs.dialogueHighlight === 'off') return;
@@ -2247,7 +2247,7 @@
   }
 
   function setSmsTypingPillVisible(active) {
-    if (IS_TOP || !document.body) return;
+    if (IS_MCP_APP_FRAME || !document.body) return;
     let pill = document.getElementById(SMS_TYPING_PILL_ID);
     if (!active) {
       if (pill) pill.classList.remove('is-active');
@@ -2487,7 +2487,7 @@
   }
 
   function scanSmsBubbles(forceHistory) {
-    if (IS_TOP || !document.body) return;
+    if (IS_MCP_APP_FRAME || !document.body) return;
     if (!prefs.enabled || !prefs.smsBubble) return;
 
     const candidates = document.querySelectorAll(SMS_QUERY_SEL);
@@ -2545,7 +2545,7 @@
   }
 
   function replayLatestSmsTurn() {
-    if (IS_TOP || !document.body || !prefs.enabled || !prefs.smsBubble) return;
+    if (IS_MCP_APP_FRAME || !document.body || !prefs.enabled || !prefs.smsBubble) return;
     flushSmsQueueNow();
     const roots = document.querySelectorAll(SMS_ROOT_SEL);
     let targetBubbles = [];
@@ -2574,7 +2574,7 @@
   }
 
   function scheduleSmsScan(delayMs) {
-    if (IS_TOP || !prefs.enabled || !prefs.smsBubble) return;
+    if (IS_MCP_APP_FRAME || !prefs.enabled || !prefs.smsBubble) return;
     if (smsScanTimer) clearTimeout(smsScanTimer);
     smsScanTimer = setTimeout(() => {
       smsScanTimer = null;
@@ -2584,7 +2584,7 @@
 
   function startSmsBubbleObserver() {
     bindSmsAudioUnlock();
-    if (IS_TOP || smsObserverStarted || !document.body) return;
+    if (IS_MCP_APP_FRAME || smsObserverStarted || !document.body) return;
     smsObserverStarted = true;
     smsHistoryGraceUntil = Date.now() + 1500;
 
@@ -2953,11 +2953,9 @@
     }
 
     if (IS_TOP && data.type === 'agy-qr-dock-status') {
-      const nextActive = Boolean(data.active) && prefs.dockMode === 'composer';
-      if (topDockActive !== nextActive) {
-        topDockActive = nextActive;
-        renderSwitcherUI();
-      }
+      if (data.__fromSelfTop) return;
+      subframeDockActive = Boolean(data.active);
+      syncTopDockActiveState();
       return;
     }
 
@@ -3014,13 +3012,41 @@
           topDockItems.set(idKey, nextRec);
           if (panelOpen) renderSwitcherUI();
         }
+        if (!IS_MCP_APP_FRAME) {
+          const isNew = !qrDockExternalItems.has(idKey);
+          const shimmerMode = data.shimmer === 'reached' ? 'reached' : (data.shimmer === 'near' || data.shimmer === true ? 'near' : '');
+          qrDockExternalItems.set(idKey, {
+            id: idKey,
+            label: String(data.label || data.id),
+            title: data.title ? String(data.title) : undefined,
+            order: typeof data.order === 'number' ? data.order : 50,
+            online: Boolean(data.online),
+            badge: Number(data.badge) || 0,
+            icon: data.icon || '',
+            shimmer: shimmerMode
+          });
+          renderQrDock();
+          if (isNew && prefs.dockMode === 'composer' && prefs.showFab && findComposerAnchor()) {
+            postDockStatusToTop(true, true);
+          }
+        }
       }
-      // 顶层脚本发给 window 的注册消息，接力转发给工作台子帧的 QR 栏
+      // 顶层脚本发给 window 的注册消息，接力转发给工作台子帧的 QR 栏（兼容旧版双层页面）
       for (const { el } of collectAllIframes(document)) {
         try {
           const cw = el.contentWindow;
           if (cw && cw !== window && cw !== PAGE_WIN) cw.postMessage(data, '*');
         } catch { /* ignore */ }
+      }
+      return;
+    }
+
+    if (IS_TOP && !IS_MCP_APP_FRAME && data.type === 'agy-qr-dock-query') {
+      const hasLocal = prefs.dockMode === 'composer' && prefs.showFab && !!findComposerAnchor();
+      if (hasLocal) {
+        postDockStatusToTop(true, true);
+      } else if (!subframeDockActive) {
+        postDockStatusToTop(false, false);
       }
       return;
     }
@@ -3214,22 +3240,34 @@
   // 酒馆 QR 风输入框统一工具栏（支持自由勾选外显与收纳，零正文遮挡）
   // =========================================================
   let topDockActive = false;
+  let localDockActive = false;
+  let subframeDockActive = false;
   let qrDockObserverStarted = false;
   let qrDockResizeObs = null;
   let qrDockTrackedEl = null;
   let lastPostedDockActive = null;
   let lastQrDockSig = '';
   let lastQrDockPosKey = '';
-  const qrDockExternalItems = new Map(); // 子帧实时注册项: id -> { id, label, order, online, badge, icon, shimmer }
+  const qrDockExternalItems = new Map(); // 实时注册项: id -> { id, label, order, online, badge, icon, shimmer }
   const topDockItems = new Map();        // 顶层设置面板清单: id -> { id, label, order }
 
-  function shouldHideDockDot(id) {
-    return id === 'word-rewrite' || id === 'auto-compact';
+  function syncTopDockActiveState() {
+    if (!IS_TOP) return;
+    const nextActive = prefs.dockMode === 'composer' && prefs.showFab && (localDockActive || subframeDockActive);
+    if (topDockActive !== nextActive) {
+      topDockActive = nextActive;
+      renderSwitcherUI();
+    }
+  }
+
+  function shouldHideDockDot(_id) {
+    return true;
   }
 
   function getDockDisplayLabel(id, rawLabel) {
     const text = String(rawLabel || id || '').trim();
     if (id === 'word-rewrite') return '净词';
+    if (id === 'word-rewrite-mask' || /^打码(?:\s*[·•]\s*\d+)?$/.test(text)) return '打码';
     if (id === 'auto-compact') {
       if (text === '水位') return '0K/180K';
       return text.replace(/^(?:水位|到线)\s+/, '');
@@ -3291,9 +3329,34 @@
     renderQrDock();
   }
 
+  function postDockActionToTop(id, action) {
+    const msg = { type: 'agy-qr-dock-action', id, action };
+    if (IS_TOP) {
+      try { PAGE_WIN.postMessage(msg, '*'); } catch { /* ignore */ }
+      if (HAS_UNSAFE_WIN) {
+        try { window.postMessage(msg, '*'); } catch { /* ignore */ }
+      }
+      return;
+    }
+    try { window.top.postMessage(msg, '*'); } catch { /* ignore */ }
+  }
+
   function postDockStatusToTop(active, force) {
-    if (IS_TOP || IS_MCP_APP_FRAME) return;
+    if (IS_MCP_APP_FRAME) return;
     const next = !!active;
+    if (IS_TOP) {
+      localDockActive = next;
+      syncTopDockActiveState();
+      if (!next && subframeDockActive) return;
+      if (!force && lastPostedDockActive === next) return;
+      lastPostedDockActive = next;
+      const msg = { type: 'agy-qr-dock-status', active: next, __fromSelfTop: true };
+      try { PAGE_WIN.postMessage(msg, '*'); } catch { /* ignore */ }
+      if (HAS_UNSAFE_WIN) {
+        try { window.postMessage(msg, '*'); } catch { /* ignore */ }
+      }
+      return;
+    }
     if (!force && lastPostedDockActive === next) return;
     lastPostedDockActive = next;
     try {
@@ -3307,7 +3370,8 @@
     const selectors = [
       '[id="antigravity.agentSidePanelInputBox"]',
       '.surface-composer',
-      '.surface-composer-card'
+      '.surface-composer-card',
+      '[data-testid="agent-input-box"]'
     ];
     for (const sel of selectors) {
       try {
@@ -3338,7 +3402,7 @@
       qrDockTrackedEl = anchor;
       try { qrDockResizeObs.observe(anchor); } catch { /* ignore */ }
     }
-    const card = anchor.querySelector('.surface-composer-card') || anchor;
+    const card = anchor.querySelector('.surface-composer-card') || anchor.querySelector('.surface-composer') || anchor;
     const cr = card.getBoundingClientRect();
     const left = Math.max(8, Math.round(cr.left));
     const width = Math.max(180, Math.min(window.innerWidth - 16, Math.round(cr.width)));
@@ -3355,7 +3419,7 @@
   }
 
   function renderQrDock(forceRebuild) {
-    if (IS_TOP || IS_MCP_APP_FRAME || !document.body) return;
+    if (IS_MCP_APP_FRAME || !document.body) return;
     let bar = document.getElementById(QR_DOCK_ID);
     if (prefs.dockMode !== 'composer' || !prefs.showFab) {
       lastQrDockSig = '';
@@ -3437,8 +3501,10 @@
     if (!bar) {
       bar = document.createElement('div');
       bar.id = QR_DOCK_ID;
+      bar.setAttribute('data-ag-rewrite-ignore', '1');
       document.body.appendChild(bar);
     } else if (bar.parentElement !== document.body) {
+      bar.setAttribute('data-ag-rewrite-ignore', '1');
       document.body.appendChild(bar);
     }
     lastQrDockSig = sig;
@@ -3494,7 +3560,7 @@
           title: '打开皮肤与排版面板',
           onclick: (e) => {
             e.stopPropagation();
-            try { window.top.postMessage({ type: 'agy-qr-dock-action', id: 'cream', action: 'toggle' }, '*'); } catch { /* ignore */ }
+            postDockActionToTop('cream', 'toggle');
           }
         }, [
           makeSvg(prefs.enabled ? t.iconType : 'pause', 11, prefs.enabled ? t.accent : t.textMuted),
@@ -3538,7 +3604,7 @@
         title: entry.title || displayLabel,
         onclick: (e) => {
           e.stopPropagation();
-          try { window.top.postMessage({ type: 'agy-qr-dock-action', id: entry.id, action: 'toggle' }, '*'); } catch { /* ignore */ }
+          postDockActionToTop(entry.id, 'toggle');
         }
       }, inner);
     };
@@ -3656,7 +3722,7 @@
   }
 
   function startQrDockObserver() {
-    if (IS_TOP || IS_MCP_APP_FRAME || qrDockObserverStarted || !document.body) return;
+    if (IS_MCP_APP_FRAME || qrDockObserverStarted || !document.body) return;
     qrDockObserverStarted = true;
     if (typeof ResizeObserver === 'function') {
       qrDockResizeObs = new ResizeObserver(() => syncQrDockPosition());
@@ -3739,7 +3805,7 @@
     }
     renderBgLayer();
     broadcastThemeToSubframes();
-    if (!IS_TOP) {
+    if (!IS_MCP_APP_FRAME) {
       if (!prefs.enabled || prefs.dialogueHighlight === 'off') clearDialogueHighlights();
       else scheduleDialogueRefresh(60);
 
@@ -3760,7 +3826,13 @@
       renderQrDock();
     }
     if (IS_TOP) {
-      if (prefs.dockMode !== 'composer') topDockActive = false;
+      if (prefs.dockMode !== 'composer') {
+        localDockActive = false;
+        subframeDockActive = false;
+        topDockActive = false;
+      } else {
+        syncTopDockActiveState();
+      }
       const keepOpenPanel = Boolean(opts && opts.preservePanel && panelOpen && document.getElementById('agy-cream-panel'));
       if (!keepOpenPanel) {
         renderSwitcherUI();
@@ -5011,7 +5083,7 @@
 
   let composerMenuRegistered = false;
   function tryRegisterComposerMenu() {
-    if (IS_TOP || composerMenuRegistered || typeof GM_registerMenuCommand !== 'function') return;
+    if (IS_MCP_APP_FRAME || composerMenuRegistered || typeof GM_registerMenuCommand !== 'function') return;
     if (document.querySelector('[contenteditable="true"], textarea')) {
       composerMenuRegistered = true;
       GM_registerMenuCommand('诊断输入框外壳与发送键层级', runComposerDiagnostic);
@@ -5056,14 +5128,13 @@
 
       GM_registerMenuCommand('导出跑团面板变色诊断日志', runThemeBridgeDiagnostic);
       GM_registerMenuCommand('诊断顶层与悬浮钮状态', runDiagnostic);
-    } else {
-      tryRegisterComposerMenu();
-      const poll = setInterval(() => {
-        tryRegisterComposerMenu();
-        if (composerMenuRegistered) clearInterval(poll);
-      }, 600);
-      setTimeout(() => clearInterval(poll), 15000);
     }
+    tryRegisterComposerMenu();
+    const poll = setInterval(() => {
+      tryRegisterComposerMenu();
+      if (composerMenuRegistered) clearInterval(poll);
+    }, 600);
+    setTimeout(() => clearInterval(poll), 15000);
   }
 
   if (typeof GM_addValueChangeListener === 'function') {

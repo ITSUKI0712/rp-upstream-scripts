@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antigravity Word Rewrite (反重力正文净词硬替换)
 // @namespace    https://gist.github.com/Anyno001/e064d0d5bdc2fe11620940bc1f46d082
-// @version      1.3.1
+// @version      1.3.2
 // @description  参考 Veridis-Rewrite 的反重力网页/手机端正文硬性替词与截图打码工具：Shadow DOM 样式隔离、unsafeWindow 跨帧联动 oat-cream 工具栏、双框可视化增改删与一键留空删除、本页替换明细透视、一键截图打码模式（黑条/模糊/马赛克/文字/按行高图片贴纸，叠加生效），外围胶囊精简仅显「净词」，无描边跟随皮肤配色
 // @author       Antigravity Word Rewrite
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/agy-word-rewrite.user.js
@@ -925,10 +925,15 @@
 
   function queryQrDockStatus() {
     if (!IS_TOP) return;
+    const msg = { type: 'agy-qr-dock-query' };
+    try { PAGE_WIN.postMessage(msg, '*'); } catch {}
+    if (HAS_UNSAFE_WIN) {
+      try { window.postMessage(msg, '*'); } catch {}
+    }
     const frames = document.querySelectorAll('iframe');
     for (const f of frames) {
       try {
-        f.contentWindow?.postMessage({ type: 'agy-qr-dock-query' }, '*');
+        f.contentWindow?.postMessage(msg, '*');
       } catch {}
     }
   }
@@ -979,8 +984,8 @@
     pillTextEl.textContent = '净词';
     if (quickCensorPillEl && quickCensorDotEl && quickCensorTextEl) {
       quickCensorPillEl.className = 'agy-wr-censor-pill' + (censorOn ? ' on' : '');
-      quickCensorDotEl.className = 'agy-wr-dot' + (censorOn ? ' peek' : ' off');
-      quickCensorTextEl.textContent = censorOn ? `打码中` : (censorCount > 0 ? `打码 · ${censorCount}` : '打码');
+      quickCensorDotEl.style.display = 'none';
+      quickCensorTextEl.textContent = censorOn ? '打码中' : '打码';
     }
     registerToQrDock();
     syncFabVisibility();
@@ -2707,6 +2712,7 @@
     quickCensorPillEl.className = 'agy-wr-censor-pill';
     quickCensorDotEl = document.createElement('span');
     quickCensorDotEl.className = 'agy-wr-dot off';
+    quickCensorDotEl.style.display = 'none';
     quickCensorTextEl = document.createElement('span');
     quickCensorPillEl.appendChild(quickCensorDotEl);
     quickCensorPillEl.appendChild(quickCensorTextEl);

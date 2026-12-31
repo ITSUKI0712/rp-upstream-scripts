@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antigravity Auto Compact (反重力缓存水位提醒)
 // @namespace    https://gist.github.com/Anyno001/712983709d1c630709f0e0aed0dce505
-// @version      1.0.8
+// @version      1.0.9
 // @description  适配 Agy-RP 的网页/手机端缓存水位监测与快捷操作脚本：默认 180K 水位（支持快捷切换、自选输入与全局默认），以胶囊流光提示水位，自动跟随 oat-cream 皮肤主题与 QR 输入框工具栏，提供「发送存档指令」「复制续档指令」「发送原生大总结」一键快捷操作。
 // @author       Antigravity Auto Compact (Agy-RP Edition)
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/agy-auto-compact.user.js
@@ -1036,8 +1036,13 @@
 
   function queryQrDockStatus() {
     if (!IS_TOP) return;
+    const msg = { type: 'agy-qr-dock-query' };
+    try { PAGE_WIN.postMessage(msg, '*'); } catch {}
+    if (HAS_UNSAFE_WIN) {
+      try { window.postMessage(msg, '*'); } catch {}
+    }
     for (const f of document.querySelectorAll('iframe')) {
-      try { f.contentWindow?.postMessage({ type: 'agy-qr-dock-query' }, '*'); } catch {}
+      try { f.contentWindow?.postMessage(msg, '*'); } catch {}
     }
   }
 
