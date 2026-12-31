@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Antigravity Auto Compact (反重力缓存水位提醒)
 // @namespace    https://gist.github.com/Anyno001/712983709d1c630709f0e0aed0dce505
-// @version      1.0.9
+// @version      1.0.10
 // @description  适配 Agy-RP 的网页/手机端缓存水位监测与快捷操作脚本：默认 180K 水位（支持快捷切换、自选输入与全局默认），以胶囊流光提示水位，自动跟随 oat-cream 皮肤主题与 QR 输入框工具栏，提供「发送存档指令」「复制续档指令」「发送原生大总结」一键快捷操作。
 // @author       Antigravity Auto Compact (Agy-RP Edition)
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/agy-auto-compact.user.js
@@ -177,6 +177,26 @@
     return s;
   }
 
+  function extractRpTitle(raw) {
+    const s = cleanTitleText(raw);
+    if (!s) return '';
+    const headMatch = s.match(/^RP-([^\r\n]+?)(?:\s+[-|–—·]\s+.*)?$/i);
+    if (headMatch) return `RP-${headMatch[1].trim()}`;
+    const inlineMatch = s.match(/RP-\S+/i);
+    return inlineMatch ? inlineMatch[0] : '';
+  }
+
+  function toSaveNameFromTitle(raw) {
+    const rpTitle = extractRpTitle(raw);
+    if (!rpTitle) return cleanTitleText(raw);
+    const body = rpTitle.replace(/^RP-/i, '').trim();
+    const atIdx = body.indexOf('@');
+    const head = (atIdx >= 0 ? body.slice(0, atIdx) : body).trim();
+    const route = atIdx >= 0 ? body.slice(atIdx + 1).trim() : '';
+    const saveHead = head.replace(/(\d+)-\d+$/, '$1');
+    return route ? `${saveHead}-${route}` : saveHead;
+  }
+
   function readTitleFromDocument() {
     const exactSelectors = [
       '[data-testid="conversation-title"]',
@@ -202,9 +222,8 @@
     for (const raw of exactCandidates) {
       const cleaned = cleanTitleText(raw);
       if (!cleaned) continue;
-      if (/^RP-/i.test(cleaned)) return cleaned;
-      const rpMatch = cleaned.match(/RP-\S+/);
-      if (rpMatch) return rpMatch[0];
+      const rp = extractRpTitle(cleaned);
+      if (rp) return rp;
       if (!fallback && cleaned.length <= 80) fallback = cleaned;
     }
 
@@ -225,8 +244,8 @@
     for (const raw of looseCandidates) {
       const cleaned = cleanTitleText(raw);
       if (!cleaned) continue;
-      const rpMatch = cleaned.match(/RP-\S+/);
-      if (rpMatch) return rpMatch[0];
+      const rp = extractRpTitle(cleaned);
+      if (rp) return rp;
       if (!fallback && cleaned.length <= 80) fallback = cleaned;
     }
     return fallback;
@@ -970,22 +989,22 @@
     }
   }
 
-  function getCurrentTitleForResume() {
-    const fromState = cleanTitleText(liveInfo.title);
-    if (fromState && /RP-/.test(fromState)) return fromState;
+  function getCurrentSaveNameForResume() {
+    const fromState = extractRpTitle(liveInfo.title);
+    if (fromState) return toSaveNameFromTitle(fromState);
     const fromTop = readTitleFromDocument();
-    if (fromTop && /RP-/.test(fromTop)) return fromTop;
-    return fromState || fromTop || '';
+    if (extractRpTitle(fromTop)) return toSaveNameFromTitle(fromTop);
+    return cleanTitleText(liveInfo.title) || fromTop || '';
   }
 
   async function handleCopyResumeCommand() {
-    const title = getCurrentTitleForResume();
-    if (!title) {
+    const saveName = getCurrentSaveNameForResume();
+    if (!saveName) {
       await copyTextToClipboard('续玩 ');
-      showToast('未读取到对话标题，已复制「续玩 」前缀');
+      showToast('未读取到周目名，已复制「续玩 」前缀');
       return;
     }
-    const text = /^续玩\s/.test(title) ? title : `续玩 ${title}`;
+    const text = /^续玩\s/.test(saveName) ? saveName : `续玩 ${saveName}`;
     const ok = await copyTextToClipboard(text);
     if (ok) {
       showToast(`已复制：${text}`);
