@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Oat Cream Reader (燕麦鼠尾草阅读样式)
 // @namespace    https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60
-// @version      0.9.9.2
-// @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 羊皮手记 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑丝绒九套主题，支持 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、字号全局/仅对话切换、弹窗底色保护、台词高亮与 MCP 跑团面板联动
+// @version      0.9.9.3
+// @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 羊皮手记 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑丝绒九套主题，支持 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、字号全局/仅对话切换、弹窗底色保护、装扮贴图自由透明度、台词高亮与 MCP 跑团面板联动
 // @author       Custom Cream UI
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
 // @downloadURL  https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
@@ -27,7 +27,7 @@
 
   const IS_TOP = window.top === window.self;
   const IS_MCP_APP_FRAME = /\.scf\.usercontent\.goog$/i.test(location.host || '');
-  const SCRIPT_VERSION = '0.9.9.2';
+  const SCRIPT_VERSION = '0.9.9.3';
   const QR_DOCK_ID = 'agy-cream-qr-dock';
   const FRAME_ID = IS_TOP ? 'top' : `sub_${Math.random().toString(36).slice(2, 7)}`;
   const PAGE_WIN = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
@@ -430,7 +430,10 @@
     dockPinnedIds: ['auto-compact'], // 收起工具栏时留在外面的按钮 ID 列表
     dockCollapsed: false,       // 记住工具栏收起/展开状态
     fabTop: 64,
-    veilLevel: 'mid'            // 'clear' (0.60) | 'mid' (0.78) | 'soft' (0.89)
+    veilLevel: 'mid',           // 兼容旧配置档位：'clear' (0.60) | 'mid' (0.78) | 'soft' (0.89)
+    veilOpacity: 0.30,          // 背景贴图遮罩浓度 0 ~ 0.95
+    headerVeilOpacity: 0.38,    // 顶栏贴图遮罩浓度 0 ~ 0.90
+    sidebarOpacity: 0.74        // 背景贴图模式下侧栏不透明度 0 ~ 1
   };
 
   const VEIL_MAP = {
@@ -438,6 +441,11 @@
     mid: 0.78,
     soft: 0.89
   };
+
+  function clampNum(v, min, max, fallback) {
+    if (typeof v !== 'number' || !Number.isFinite(v)) return fallback;
+    return Math.min(max, Math.max(min, v));
+  }
 
   function gmGet(key, fallback) {
     try {
@@ -466,6 +474,15 @@
       if (typeof merged.smsRadius !== 'number' || !Number.isFinite(merged.smsRadius)) merged.smsRadius = DEFAULT_PREFS.smsRadius;
       merged.smsRadius = Math.round(Math.max(0, Math.min(32, merged.smsRadius)));
       if (!VEIL_MAP[merged.veilLevel]) merged.veilLevel = 'mid';
+      if (typeof parsed.veilOpacity === 'number' && Number.isFinite(parsed.veilOpacity)) {
+        merged.veilOpacity = Math.round(clampNum(parsed.veilOpacity, 0, 0.95, DEFAULT_PREFS.veilOpacity) * 100) / 100;
+      } else if (typeof parsed.veilLevel === 'string' && VEIL_MAP[parsed.veilLevel] !== undefined) {
+        merged.veilOpacity = VEIL_MAP[parsed.veilLevel];
+      } else {
+        merged.veilOpacity = DEFAULT_PREFS.veilOpacity;
+      }
+      merged.headerVeilOpacity = Math.round(clampNum(parsed.headerVeilOpacity, 0, 0.90, DEFAULT_PREFS.headerVeilOpacity) * 100) / 100;
+      merged.sidebarOpacity = Math.round(clampNum(parsed.sidebarOpacity, 0, 1, DEFAULT_PREFS.sidebarOpacity) * 100) / 100;
       if (!['off', 'theme', 'cinnabar'].includes(merged.dialogueHighlight)) merged.dialogueHighlight = 'theme';
       if (!['composer', 'fab'].includes(merged.dockMode)) merged.dockMode = 'composer';
       if (Array.isArray(parsed.dockPinnedIds)) {
@@ -645,7 +662,9 @@
     const hasEffectiveBg = hasBgImg || isPaperbook;
     const effectiveBgUrl = hasBgImg ? customBg : (isPaperbook ? (paperbookBg || PAPERBOOK_BG_URL) : '');
     const hasHeaderImg = !!customHeader;
-    const veilAlpha = VEIL_MAP[p.veilLevel] || 0.78;
+    const veilAlpha = clampNum(p.veilOpacity, 0, 0.95, DEFAULT_PREFS.veilOpacity);
+    const headerVeilAlpha = clampNum(p.headerVeilOpacity, 0, 0.90, DEFAULT_PREFS.headerVeilOpacity);
+    const sidebarAlpha = clampNum(p.sidebarOpacity, 0, 1, DEFAULT_PREFS.sidebarOpacity);
     const isChatFontOnly = p.fontScope === 'chat';
     const dlg = resolveDialoguePalette(t, p.dialogueHighlight);
     const dlgWeightShadow = isDark ? '0 0 0.3px currentColor' : '0 0 0.35px currentColor';
@@ -1343,14 +1362,18 @@
       `
       : '';
 
-    // 自定义顶栏横幅图（B站装扮顶栏效果）
+    // 自定义顶栏横幅图（支持自由调节遮罩浓度，0% 为纯原图）
+    const headerBgDecl = headerVeilAlpha > 0.001
+      ? `linear-gradient(rgba(${t.canvasRgb}, ${headerVeilAlpha}), rgba(${t.canvasRgb}, ${headerVeilAlpha})), url("${customHeader}")`
+      : `url("${customHeader}")`;
     const customHeaderCSS = (IS_TOP && hasHeaderImg)
       ? `
         .app-container header,
-        .app-container [role="banner"] {
-          background-image:
-            linear-gradient(to bottom, rgba(${t.canvasRgb}, 0.28), rgba(${t.canvasRgb}, 0.72)),
-            url("${customHeader}") !important;
+        .app-container [role="banner"],
+        header:not([role="dialog"] *, [role="alertdialog"] *, [aria-modal="true"] *),
+        [role="banner"]:not([role="dialog"] *, [role="alertdialog"] *, [aria-modal="true"] *) {
+          background-color: ${t.canvas} !important;
+          background-image: ${headerBgDecl} !important;
           background-size: cover !important;
           background-position: center !important;
           background-repeat: no-repeat !important;
@@ -1368,6 +1391,7 @@
           background-image: none !important;
         }
         /* 严禁覆写 body > * 的 position/z-index，避免将原生 fixed 模态弹窗/遮罩打回文档流底部 */
+        ${!hasHeaderImg ? `
         /* 确保对话流清晰可读，顶部/底部栏略带磨砂 */
         header:not([role="dialog"] *, [role="alertdialog"] *, [aria-modal="true"] *),
         [role="banner"]:not([role="dialog"] *, [role="alertdialog"] *, [aria-modal="true"] *) {
@@ -1375,6 +1399,13 @@
           backdrop-filter: blur(10px) !important;
           -webkit-backdrop-filter: blur(10px) !important;
         }
+        ` : ''}
+        ${hasBgImg ? `
+        /* 背景贴图模式下侧栏按自由不透明度半透（弹窗与设置窗口单独保护） */
+        :is([class*="bg-sidebar"], aside, [role="complementary"], [data-slot="sidebar"], [data-testid="sidebar"], [data-slot="sheet-content"], .mat-drawer, .mat-sidenav):not([role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="dialog"] *, [role="alertdialog"] *, [aria-modal="true"] *) {
+          background-color: rgba(${t.canvasRgb}, ${sidebarAlpha}) !important;
+        }
+        ` : ''}
       `
       : '';
 
@@ -1427,7 +1458,7 @@
         --background: ${(!IS_MCP_APP_FRAME && hasEffectiveBg) ? 'transparent' : t.canvas} !important;
         --foreground: ${t.text} !important;
         --shell: ${(!IS_MCP_APP_FRAME && hasEffectiveBg) ? 'transparent' : t.canvas} !important;
-        --sidebar: ${t.sidebar} !important;
+        --sidebar: ${(!IS_MCP_APP_FRAME && hasBgImg) ? `rgba(${t.canvasRgb}, ${sidebarAlpha})` : t.sidebar} !important;
         --sidebar-secondary: ${t.sidebarSec} !important;
         --sidebar-muted: ${t.sidebarMuted} !important;
         --card: transparent !important;
@@ -1776,8 +1807,8 @@
       ${paragraphIndentCSS}
       ${smsBubbleCSS}
       ${dialogueHighlightCSS}
-      ${customHeaderCSS}
       ${customBgTransparencyCSS}
+      ${customHeaderCSS}
 
       /* 弹窗与设置窗口底色保护：自定义壁纸或纸书底图模式下保持实体底色不叠字 */
       [role="dialog"], [role="alertdialog"], [aria-modal="true"] {
@@ -1801,7 +1832,9 @@
         pointer-events: none !important;
         background-color: ${t.canvas} !important;
         ${hasBgImg
-          ? `background-image: linear-gradient(rgba(${t.canvasRgb}, ${veilAlpha}), rgba(${t.canvasRgb}, ${veilAlpha})), url("${effectiveBgUrl}") !important;
+          ? `background-image: ${veilAlpha > 0.001
+              ? `linear-gradient(rgba(${t.canvasRgb}, ${veilAlpha}), rgba(${t.canvasRgb}, ${veilAlpha})), url("${effectiveBgUrl}")`
+              : `url("${effectiveBgUrl}")`} !important;
              background-size: cover !important;
              background-position: center !important;
              background-repeat: no-repeat !important;`
@@ -4415,7 +4448,7 @@
         })
       ]);
 
-      // 装扮贴图（自选相册壁纸 / 顶栏横幅 + 薄纱浓度）
+      // 装扮贴图（自选相册壁纸 / 顶栏横幅 + 自由透明度控制）
       const smallChipStyle = active => [
         'border:none !important',
         `background:${active ? t.accentSoft : t.sidebarMuted} !important`,
@@ -4428,8 +4461,21 @@
         'cursor:pointer !important'
       ].join(';');
 
+      const dressBtnStyle = active => [
+        'border:none !important',
+        `background:${active ? t.accentSoft : t.sidebarMuted} !important`,
+        `color:${active ? t.text : t.textSub} !important`,
+        `font-family:${fontStack} !important`,
+        'font-size:9.5px !important',
+        `font-weight:${active ? '600' : '400'} !important`,
+        'padding:5px 0 !important',
+        'border-radius:999px !important',
+        'cursor:pointer !important',
+        'white-space:nowrap !important'
+      ].join(';');
+
       const dressRow = makeEl('div', 'display:grid !important;grid-template-columns:1fr 1fr !important;gap:4px !important;background:transparent !important;', null, [
-        makeEl('button', smallChipStyle(!!customBg), {
+        makeEl('button', dressBtnStyle(!!customBg), {
           type: 'button',
           text: customBg ? '换背景图' : '选背景图',
           onclick: () => {
@@ -4441,7 +4487,7 @@
             });
           }
         }),
-        makeEl('button', smallChipStyle(!!customHeader), {
+        makeEl('button', dressBtnStyle(!!customHeader), {
           type: 'button',
           text: customHeader ? '换顶栏图' : '选顶栏图',
           onclick: () => {
@@ -4455,18 +4501,158 @@
         })
       ]);
 
-      const veilRow = customBg
-        ? makeEl('div', `display:grid !important;grid-template-columns:1fr 1fr 1fr !important;gap:3px !important;background:${t.sidebarMuted} !important;padding:2px !important;border-radius:8px !important;`, null, [
-            ['clear', '透图'],
-            ['mid', '柔纱'],
-            ['soft', '轻雾']
-          ].map(([key, label]) =>
-            makeEl('button', segBtnStyle(prefs.veilLevel === key), {
-              type: 'button',
-              text: label,
-              onclick: () => updatePrefs({ veilLevel: key })
-            })
-          ))
+      const opacityCardStyle = [
+        `background:${t.sidebarMuted} !important`,
+        'border:none !important',
+        'border-radius:10px !important',
+        'padding:7px 8px !important',
+        'display:flex !important',
+        'flex-direction:column !important',
+        'gap:6px !important'
+      ].join(';');
+
+      const veilPresetBtnStyle = active => [
+        'border:none !important',
+        `background:${active ? t.accent : t.popover} !important`,
+        `color:${active ? t.accentText : t.textSub} !important`,
+        `font-family:${fontStack} !important`,
+        'font-size:9.5px !important',
+        `font-weight:${active ? '600' : '400'} !important`,
+        'padding:3.5px 0 !important',
+        'border-radius:999px !important',
+        'cursor:pointer !important',
+        'white-space:nowrap !important',
+        'text-align:center !important'
+      ].join(';');
+
+      const makeOpacitySliderRow = ({ label, key, min, max, step, value, onSync }) => {
+        const nameEl = makeEl('span', [
+          'font-size:9.5px !important',
+          `color:${t.text} !important`,
+          'white-space:nowrap !important',
+          'flex-shrink:0 !important',
+          'background:transparent !important'
+        ].join(';'), { text: label });
+
+        const slider = makeEl('input', [
+          'flex:1 !important',
+          'min-width:0 !important',
+          'height:4px !important',
+          'margin:0 !important',
+          'padding:0 !important',
+          'border:none !important',
+          'outline:none !important',
+          'background:transparent !important',
+          `accent-color:${t.accent} !important`,
+          'cursor:pointer !important'
+        ].join(';'), {
+          type: 'range',
+          min: String(min),
+          max: String(max),
+          step: String(step)
+        });
+        slider.value = String(value);
+
+        const valEl = makeEl('span', [
+          'font-size:9.5px !important',
+          'font-variant-numeric:tabular-nums !important',
+          `color:${t.textSub} !important`,
+          'min-width:28px !important',
+          'text-align:right !important',
+          'flex-shrink:0 !important',
+          'background:transparent !important'
+        ].join(';'), { text: `${Math.round(value * 100)}%` });
+
+        slider.addEventListener('input', () => {
+          const nextVal = Number(slider.value);
+          prefs = normalizePrefs({ ...prefs, [key]: nextVal });
+          lastAppliedSyncTs = Date.now();
+          valEl.textContent = `${Math.round(prefs[key] * 100)}%`;
+          if (typeof onSync === 'function') onSync(prefs[key]);
+          applyTheme({ preservePanel: true });
+        });
+        slider.addEventListener('change', () => {
+          savePrefs(prefs);
+        });
+
+        const row = makeEl('div', 'display:flex !important;align-items:center !important;gap:6px !important;min-width:0 !important;background:transparent !important;', null, [
+          nameEl,
+          slider,
+          valEl
+        ]);
+        return { row, slider, valEl };
+      };
+
+      let bgOpacityCard = null;
+      if (customBg) {
+        const veilPresetButtons = [];
+        const syncVeilPresetButtons = (curVal) => {
+          for (let i = 0; i < veilPresetButtons.length; i++) {
+            const item = veilPresetButtons[i];
+            item.btn.style.cssText = veilPresetBtnStyle(Math.abs(curVal - item.val) < 0.015);
+          }
+        };
+
+        const veilSliderCtrl = makeOpacitySliderRow({
+          label: '背景遮罩',
+          key: 'veilOpacity',
+          min: 0,
+          max: 0.95,
+          step: 0.01,
+          value: prefs.veilOpacity,
+          onSync: syncVeilPresetButtons
+        });
+
+        const veilPresetRow = makeEl('div', 'display:grid !important;grid-template-columns:repeat(4,1fr) !important;gap:3px !important;background:transparent !important;', null, [
+          [0, '原图'],
+          [0.12, '轻透'],
+          [0.30, '中柔'],
+          [0.55, '雾感']
+        ].map(([val, label]) => {
+          const btn = makeEl('button', veilPresetBtnStyle(Math.abs(prefs.veilOpacity - val) < 0.015), {
+            type: 'button',
+            text: label,
+            onclick: () => {
+              prefs = normalizePrefs({ ...prefs, veilOpacity: val });
+              lastAppliedSyncTs = Date.now();
+              veilSliderCtrl.slider.value = String(prefs.veilOpacity);
+              veilSliderCtrl.valEl.textContent = `${Math.round(prefs.veilOpacity * 100)}%`;
+              syncVeilPresetButtons(prefs.veilOpacity);
+              savePrefs(prefs);
+              applyTheme({ preservePanel: true });
+            }
+          });
+          veilPresetButtons.push({ val, btn });
+          return btn;
+        }));
+
+        const sidebarSliderCtrl = makeOpacitySliderRow({
+          label: '侧栏不透明',
+          key: 'sidebarOpacity',
+          min: 0,
+          max: 1,
+          step: 0.01,
+          value: prefs.sidebarOpacity
+        });
+
+        bgOpacityCard = makeEl('div', opacityCardStyle, null, [
+          veilSliderCtrl.row,
+          veilPresetRow,
+          sidebarSliderCtrl.row
+        ]);
+      }
+
+      const headerOpacityCard = customHeader
+        ? makeEl('div', opacityCardStyle, null, [
+            makeOpacitySliderRow({
+              label: '顶栏遮罩',
+              key: 'headerVeilOpacity',
+              min: 0,
+              max: 0.90,
+              step: 0.01,
+              value: prefs.headerVeilOpacity
+            }).row
+          ])
         : null;
 
       const sizePresetRow = makeEl('div', 'display:grid !important;grid-template-columns:repeat(4,1fr) !important;gap:3px !important;background:transparent !important;', null,
@@ -4726,7 +4912,8 @@
         indentSeg,
         makeEl('div', secLabelStyle, null, [makeEl('span', 'background:transparent !important;', { text: '装扮贴图（相册）' })]),
         dressRow,
-        veilRow,
+        bgOpacityCard,
+        headerOpacityCard,
         makeEl('div', secLabelStyle, null, [makeEl('span', 'background:transparent !important;', { text: '工具栏形态' })]),
         dockSeg,
         dockPinSection,
