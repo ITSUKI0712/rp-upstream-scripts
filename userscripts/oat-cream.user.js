@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Oat Cream Reader (燕麦鼠尾草阅读样式)
 // @namespace    https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60
-// @version      0.9.9.3
-// @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 羊皮手记 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑丝绒九套主题，支持 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、字号全局/仅对话切换、弹窗底色保护、装扮贴图自由透明度、台词高亮与 MCP 跑团面板联动
+// @version      0.9.9.4
+// @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 羊皮手记 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑丝绒 / 草莓奶龙十套主题，支持 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、字号全局/仅对话切换、弹窗底色保护、装扮贴图自由透明度、台词高亮与 MCP 跑团面板联动
 // @author       Custom Cream UI
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
 // @downloadURL  https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
@@ -27,7 +27,7 @@
 
   const IS_TOP = window.top === window.self;
   const IS_MCP_APP_FRAME = /\.scf\.usercontent\.goog$/i.test(location.host || '');
-  const SCRIPT_VERSION = '0.9.9.3';
+  const SCRIPT_VERSION = '0.9.9.4';
   const QR_DOCK_ID = 'agy-cream-qr-dock';
   const FRAME_ID = IS_TOP ? 'top' : `sub_${Math.random().toString(36).slice(2, 7)}`;
   const PAGE_WIN = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
@@ -406,6 +406,46 @@
       stripes: false,
       lace: false,
       trpgDecor: ''
+    },
+    strawberry: {
+      id: 'strawberry',
+      name: '草莓奶龙',
+      iconType: 'strawberry',
+      mode: 'light',
+      swatch: '#F8E7EA',
+      dot: '#C98591',
+      canvas: '#FBF7F6',
+      canvasRgb: '251, 247, 246',
+      sidebar: '#F6ECEE',
+      popover: '#FFFBFB',
+      preBg: '#F5ECEE',
+      oat: '#F4E4E7',
+      oatDeep: '#ECD6DA',
+      inputMatte: 'rgba(247, 234, 237, 0.74)',
+      inputMatteFocus: 'rgba(252, 244, 246, 0.92)',
+      codeBg: 'rgba(164, 114, 121, 0.10)',
+      text: '#4E3E40',
+      strong: '#3A2B2E',
+      textSub: '#8F777B',
+      textMuted: '#B59FA3',
+      accent: '#C98591',
+      accentText: '#FFFFFF',
+      accentSoft: 'rgba(201, 133, 145, 0.17)',
+      sidebarSec: 'rgba(154, 112, 119, 0.10)',
+      sidebarMuted: 'rgba(154, 112, 119, 0.065)',
+      hairline: 'rgba(168, 126, 133, 0.14)',
+      hairlineStrong: 'rgba(168, 126, 133, 0.25)',
+      scrim: 'rgba(78, 62, 64, 0.20)',
+      grainOpacity: '0.016',
+      panelBg: 'rgba(255, 250, 251, 0.95)',
+      panelShadow: '0 10px 28px rgba(138, 92, 100, 0.13)',
+      dialogue: '#B65F73',
+      dialogueQuote: 'rgba(182, 95, 115, 0.56)',
+      dialogueAlt: '#8D6A74',
+      dialogueAltQuote: 'rgba(141, 106, 116, 0.54)',
+      stripes: 'strawberry',
+      lace: 'strawberry',
+      trpgDecor: ''
     }
   };
 
@@ -627,6 +667,39 @@
   const UTOPIA_LACE_SVG = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='9' viewBox='0 0 36 9'%3E%3Cpath d='M0 0 Q9 8.5 18 0 Q27 8.5 36 0' fill='none' stroke='%2384A9DC' stroke-opacity='0.34' stroke-width='1.1'/%3E%3Ccircle cx='9' cy='4.2' r='1.1' fill='%23E7B8C8' fill-opacity='0.55'/%3E%3Ccircle cx='27' cy='4.2' r='1.1' fill='%23A8C3EC' fill-opacity='0.55'/%3E%3C/svg%3E\")";
   const RACCOON_LACE_SVG = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='11' viewBox='0 0 44 11'%3E%3Cpath d='M0 0 Q11 9.5 22 0 Q33 9.5 44 0' fill='none' stroke='%232D3138' stroke-opacity='0.24' stroke-width='1.1'/%3E%3Ccircle cx='11' cy='5.6' r='1.15' fill='%232D3138' fill-opacity='0.38'/%3E%3Ccircle cx='9.3' cy='3.6' r='0.55' fill='%232D3138' fill-opacity='0.38'/%3E%3Ccircle cx='11' cy='3.1' r='0.55' fill='%232D3138' fill-opacity='0.38'/%3E%3Ccircle cx='12.7' cy='3.6' r='0.55' fill='%232D3138' fill-opacity='0.38'/%3E%3Ccircle cx='33' cy='4.4' r='1.05' fill='%237B5EA7' fill-opacity='0.52'/%3E%3Ccircle cx='31.6' cy='5.6' r='0.85' fill='%237B5EA7' fill-opacity='0.44'/%3E%3Ccircle cx='34.4' cy='5.6' r='0.85' fill='%237B5EA7' fill-opacity='0.44'/%3E%3C/svg%3E\")";
   const PARCHMENT_FILIGREE_SVG = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='8' viewBox='0 0 48 8'%3E%3Cpath d='M0 4 H18 M30 4 H48' stroke='%239E7C4E' stroke-opacity='0.30' stroke-width='0.9'/%3E%3Cpath d='M24 1.3 L27.3 4 L24 6.7 L20.7 4 Z' fill='none' stroke='%239E7C4E' stroke-opacity='0.46' stroke-width='0.9'/%3E%3Ccircle cx='24' cy='4' r='0.95' fill='%239E4735' fill-opacity='0.55'/%3E%3C/svg%3E\")";
+  const STRAWBERRY_LACE_SVG = `url("data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="24" viewBox="0 0 144 24">` +
+    `<path d="M0 1 C5 7.2 19 7.2 24 1 C29 7.2 43 7.2 48 1 C53 7.2 67 7.2 72 1 C77 7.2 91 7.2 96 1 C101 7.2 115 7.2 120 1 C125 7.2 139 7.2 144 1" fill="#FFF9FA" fill-opacity="0.56" stroke="#CB929D" stroke-opacity="0.38" stroke-width="0.95"/>` +
+    `<circle cx="12" cy="3.5" r="1" fill="#EBBCC5" fill-opacity="0.50"/><circle cx="36" cy="3.5" r="1" fill="#EBBCC5" fill-opacity="0.50"/><circle cx="60" cy="3.5" r="1" fill="#EBBCC5" fill-opacity="0.50"/><circle cx="84" cy="3.5" r="1" fill="#EBBCC5" fill-opacity="0.50"/><circle cx="108" cy="3.5" r="1" fill="#EBBCC5" fill-opacity="0.50"/><circle cx="132" cy="3.5" r="1" fill="#EBBCC5" fill-opacity="0.50"/>` +
+    `<path d="M24 1.6 C24.6 5.2 29.8 6.4 31.2 10.6" fill="none" stroke="#969E92" stroke-opacity="0.68" stroke-width="0.95" stroke-linecap="round"/>` +
+    `<path d="M26.5 6.2 C22.5 5.4 19.6 7.4 18.6 9.8 C21.8 10.4 25.1 9.0 26.5 6.2 Z" fill="#A7BCA9" fill-opacity="0.64" stroke="#839B86" stroke-opacity="0.66" stroke-width="0.68"/>` +
+    `<path d="M25.6 6.8 Q22.8 7.6 20.5 8.9" fill="none" stroke="#839B86" stroke-opacity="0.48" stroke-width="0.55" stroke-linecap="round"/>` +
+    `<path d="M28.6 7.6 C31.6 6.0 34.8 6.5 36.2 8.4 C33.6 9.4 30.8 9.2 28.6 7.6 Z" fill="#A7BCA9" fill-opacity="0.56" stroke="#839B86" stroke-opacity="0.62" stroke-width="0.65"/>` +
+    `<path d="M25.4 4.8 C21.2 3.8 19.8 6.8 16.8 6.4 C15.2 6.2 14.8 4.9 16 4.7" fill="none" stroke="#969E92" stroke-opacity="0.46" stroke-width="0.72" stroke-linecap="round"/>` +
+    `<g transform="translate(31.6,11.4) rotate(16)">` +
+    `<path d="M0 0.2 C3.5 -0.2 5.4 2.4 4.4 5.8 C3.6 8.3 1.5 9.8 0.1 10.0 C-1.4 9.8 -3.6 8.2 -4.3 5.7 C-5.1 2.4 -3.4 -0.1 0 0.2 Z" fill="#E692A1" fill-opacity="0.86" stroke="#BC6D7C" stroke-opacity="0.72" stroke-width="0.78"/>` +
+    `<path d="M-2.2 2.4 C-2.6 3.7 -2.3 5.1 -1.5 6.0" fill="none" stroke="#FFF9FA" stroke-opacity="0.58" stroke-width="0.9" stroke-linecap="round"/>` +
+    `<path d="M-3.4 0.8 C-2.2 -0.6 -0.9 0.1 0 1.4 C0.9 0.1 2.3 -0.7 3.5 0.9 C2.2 1.7 1.1 1.4 0 2.3 C-1.1 1.4 -2.2 1.6 -3.4 0.8 Z" fill="#8DA590" fill-opacity="0.90"/>` +
+    `<path d="M-1.2 -0.9 L0 0.8 L1.3 -0.8" fill="none" stroke="#8DA590" stroke-opacity="0.82" stroke-width="0.85" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<circle cx="-1.3" cy="4.0" r="0.45" fill="#FFF9FA" fill-opacity="0.92"/><circle cx="1.6" cy="3.7" r="0.45" fill="#FFF9FA" fill-opacity="0.92"/><circle cx="0.2" cy="5.7" r="0.45" fill="#FFF9FA" fill-opacity="0.92"/><circle cx="-1.4" cy="6.9" r="0.40" fill="#FFF9FA" fill-opacity="0.86"/><circle cx="1.5" cy="6.8" r="0.40" fill="#FFF9FA" fill-opacity="0.86"/>` +
+    `</g>` +
+    `<path d="M72 1.8 C71.2 5.4 73.2 7.8 72.4 11.2" fill="none" stroke="#C5939C" stroke-opacity="0.52" stroke-width="0.8" stroke-dasharray="1.8 1.5" stroke-linecap="round"/>` +
+    `<g transform="translate(72.3,13.6) rotate(-8)">` +
+    `<path d="M0 -1.5 C-1.2 -3.1 -3.5 -2.4 -2.9 -0.6 C-2.3 1.0 0 2.6 0 2.6 C0 2.6 2.3 1.0 2.9 -0.6 C3.5 -2.4 1.2 -3.1 0 -1.5 Z" fill="#ECB5BF" fill-opacity="0.72" stroke="#BF818D" stroke-opacity="0.62" stroke-width="0.72"/>` +
+    `</g>` +
+    `<path d="M120 1.6 C119.2 5.2 114.6 6.4 113.4 10.2" fill="none" stroke="#969E92" stroke-opacity="0.66" stroke-width="0.9" stroke-linecap="round"/>` +
+    `<path d="M118.0 5.9 C121.6 5.2 124.2 6.9 125.0 9.0 C122.0 9.5 119.2 8.4 118.0 5.9 Z" fill="#A7BCA9" fill-opacity="0.58" stroke="#839B86" stroke-opacity="0.62" stroke-width="0.65"/>` +
+    `<path d="M115.6 7.4 C112.8 6.4 110.2 7.2 109.4 9.0 C111.8 9.6 114.0 9.0 115.6 7.4 Z" fill="#A7BCA9" fill-opacity="0.50" stroke="#839B86" stroke-opacity="0.56" stroke-width="0.6"/>` +
+    `<g transform="translate(112.8,10.9) rotate(-18) scale(0.84)">` +
+    `<path d="M0 0.2 C3.5 -0.2 5.4 2.4 4.4 5.8 C3.6 8.3 1.5 9.8 0.1 10.0 C-1.4 9.8 -3.6 8.2 -4.3 5.7 C-5.1 2.4 -3.4 -0.1 0 0.2 Z" fill="#E692A1" fill-opacity="0.82" stroke="#BC6D7C" stroke-opacity="0.68" stroke-width="0.82"/>` +
+    `<path d="M-2.2 2.4 C-2.6 3.7 -2.3 5.1 -1.5 6.0" fill="none" stroke="#FFF9FA" stroke-opacity="0.56" stroke-width="0.9" stroke-linecap="round"/>` +
+    `<path d="M-3.4 0.8 C-2.2 -0.6 -0.9 0.1 0 1.4 C0.9 0.1 2.3 -0.7 3.5 0.9 C2.2 1.7 1.1 1.4 0 2.3 C-1.1 1.4 -2.2 1.6 -3.4 0.8 Z" fill="#8DA590" fill-opacity="0.88"/>` +
+    `<circle cx="-1.3" cy="4.2" r="0.48" fill="#FFF9FA" fill-opacity="0.92"/><circle cx="1.5" cy="4.0" r="0.48" fill="#FFF9FA" fill-opacity="0.92"/><circle cx="0.1" cy="6.4" r="0.46" fill="#FFF9FA" fill-opacity="0.90"/>` +
+    `</g>` +
+    `<g transform="translate(125.6,12.2) scale(0.86)">` +
+    `<circle cx="0" cy="-1.9" r="1.4" fill="#FFF9FA" fill-opacity="0.95" stroke="#CCA0A8" stroke-opacity="0.62" stroke-width="0.62"/><circle cx="1.8" cy="-0.5" r="1.4" fill="#FFF9FA" fill-opacity="0.95" stroke="#CCA0A8" stroke-opacity="0.62" stroke-width="0.62"/><circle cx="1.1" cy="1.6" r="1.4" fill="#FFF9FA" fill-opacity="0.95" stroke="#CCA0A8" stroke-opacity="0.62" stroke-width="0.62"/><circle cx="-1.1" cy="1.6" r="1.4" fill="#FFF9FA" fill-opacity="0.95" stroke="#CCA0A8" stroke-opacity="0.62" stroke-width="0.62"/><circle cx="-1.8" cy="-0.5" r="1.4" fill="#FFF9FA" fill-opacity="0.95" stroke="#CCA0A8" stroke-opacity="0.62" stroke-width="0.62"/><circle cx="0" cy="0" r="1.05" fill="#E3C39F" fill-opacity="0.92"/>` +
+    `</g></svg>`
+  )}")`;
 
   function resolveDialoguePalette(t, mode) {
     const isDark = t.mode === 'dark';
@@ -791,9 +864,22 @@
         ${composerInnerReset}
       `);
 
-    // 少女乌托邦专属：去掉眼花竖条纹，改用顶部一抹极轻淡雾蓝→奶油纸渐变 + 顶部细蕾丝
+    // 少女乌托邦 / 草莓奶龙专属：顶部极轻柔雾渐变（有自定义壁纸时自动让位给壁纸）
     const utopiaDecorCSS = (!hasBgImg && t.stripes)
-      ? `
+      ? (t.stripes === 'strawberry'
+        ? `
+        html, body, [class*="bg-shell"], [class*="bg-background"] {
+          background-color: #FBF7F6 !important;
+          background-image: linear-gradient(
+            180deg,
+            rgba(244, 224, 228, 0.56) 0px,
+            rgba(250, 239, 241, 0.24) 84px,
+            rgba(251, 247, 246, 0) 170px
+          ) !important;
+          background-attachment: fixed !important;
+        }
+      `
+        : `
         html, body, [class*="bg-shell"], [class*="bg-background"] {
           background-color: #FBF9F6 !important;
           background-image: linear-gradient(
@@ -804,27 +890,30 @@
           ) !important;
           background-attachment: fixed !important;
         }
-      `
+      `)
       : '';
 
-    const laceSvg = t.lace === 'raccoon' ? RACCOON_LACE_SVG : UTOPIA_LACE_SVG;
+    const isStrawberryLace = t.lace === 'strawberry';
+    const laceSvg = isStrawberryLace ? STRAWBERRY_LACE_SVG : (t.lace === 'raccoon' ? RACCOON_LACE_SVG : UTOPIA_LACE_SVG);
+    const laceSelector = isStrawberryLace
+      ? (IS_TOP ? 'body::after' : 'body.theme-standalone::after')
+      : '.app-container header::after,\n        .app-container [role="banner"]::after,\n        body.theme-standalone::after';
     const laceBorderCSS = t.lace
       ? `
-        .app-container header::after,
-        .app-container [role="banner"]::after,
-        body.theme-standalone::after {
+        ${laceSelector} {
           content: "";
           position: fixed;
           top: ${IS_TOP ? '48px' : '0px'};
           left: 0;
           right: 0;
-          height: ${t.lace === 'raccoon' ? '11px' : '9px'};
+          height: ${isStrawberryLace ? '24px' : (t.lace === 'raccoon' ? '11px' : '9px')};
           pointer-events: none;
           z-index: 20;
           background-image: ${laceSvg};
           background-repeat: repeat-x;
           background-position: top center;
-          opacity: 0.9;
+          ${isStrawberryLace ? 'background-size: 144px 24px;' : ''}
+          opacity: ${isStrawberryLace ? '0.94' : '0.9'};
         }
       `
       : '';
@@ -4000,6 +4089,14 @@
       // 黑丝绒菱形切面
       add('path', { d: 'M12 3.2l7.6 8.8L12 20.8 4.4 12 12 3.2Z' });
       add('path', { d: 'M12 7.2l4.2 4.8L12 16.8 7.8 12 12 7.2Z' });
+    } else if (iconType === 'strawberry') {
+      // 草莓奶龙单色细线小草莓
+      add('path', { d: 'M12 6.8c4.1 0 6.4 2.7 5.6 7.1-.7 3.7-3.4 6.7-5.6 6.7s-4.9-3-5.6-6.7c-.8-4.4 1.5-7.1 5.6-7.1Z' });
+      add('path', { d: 'M8.8 6.8c1-1.6 2.2-2.4 3.2-2.4s2.2.8 3.2 2.4' });
+      add('path', { d: 'M12 4.2v2.4' });
+      add('circle', { cx: '10.2', cy: '11.6', r: '0.6' });
+      add('circle', { cx: '13.8', cy: '11.6', r: '0.6' });
+      add('circle', { cx: '12', cy: '15.0', r: '0.6' });
     } else if (iconType === 'phone') {
       add('rect', { x: '6', y: '2.8', width: '12', height: '18.4', rx: '2.6' });
       add('path', { d: 'M10.5 17.8h3' });
