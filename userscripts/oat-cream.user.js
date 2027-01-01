@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Oat Cream Reader (燕麦鼠尾草阅读样式)
 // @namespace    https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60
-// @version      0.9.9.6
+// @version      0.9.9.7
 // @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 羊皮手记 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑丝绒 / 草莓奶龙十套主题，支持 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、字号全局/仅对话切换、弹窗底色保护、装扮贴图自由透明度、台词高亮与 MCP 跑团面板联动
 // @author       Custom Cream UI
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
@@ -27,7 +27,7 @@
 
   const IS_TOP = window.top === window.self;
   const IS_MCP_APP_FRAME = /\.scf\.usercontent\.goog$/i.test(location.host || '');
-  const SCRIPT_VERSION = '0.9.9.6';
+  const SCRIPT_VERSION = '0.9.9.7';
   const QR_DOCK_ID = 'agy-cream-qr-dock';
   const FRAME_ID = IS_TOP ? 'top' : `sub_${Math.random().toString(36).slice(2, 7)}`;
   const PAGE_WIN = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
@@ -2887,8 +2887,18 @@
 
   function broadcastThemeToSubframes(extraPingReqId) {
     const payload = buildThemeSyncPayload();
+    try { PAGE_WIN.__AGY_CREAM_LATEST__ = payload; } catch { /* ignore */ }
+    try { window.__AGY_CREAM_LATEST__ = payload; } catch { /* ignore */ }
     let posted = 0;
     const errors = [];
+    if (IS_TOP) {
+      try {
+        PAGE_WIN.postMessage(payload, '*');
+        posted++;
+      } catch (err) {
+        errors.push(`top:${String(err && err.message ? err.message : err)}`);
+      }
+    }
     for (const win of Array.from(themeSubscribers)) {
       try {
         if (!win || win.closed) {
@@ -3075,6 +3085,16 @@
         } catch (err) {
           ev.replyErr = String(err && err.message ? err.message : err);
         }
+      } else if (IS_TOP && (src === window || src === PAGE_WIN)) {
+        try {
+          const payload = buildThemeSyncPayload();
+          try { PAGE_WIN.__AGY_CREAM_LATEST__ = payload; } catch { /* ignore */ }
+          try { window.__AGY_CREAM_LATEST__ = payload; } catch { /* ignore */ }
+          PAGE_WIN.postMessage(payload, '*');
+          ev.replyOk = true;
+        } catch (err) {
+          ev.replyErr = String(err && err.message ? err.message : err);
+        }
       } else {
         ev.replyErr = !src ? 'no-source' : 'source-is-self';
       }
@@ -3227,6 +3247,10 @@
     if (!IS_TOP && !IS_MCP_APP_FRAME && data.type === 'agy-qr-dock-query') {
       postDockStatusToTop(prefs.dockMode === 'composer' && prefs.showFab && !!findComposerAnchor(), true);
       postDockItemsToTop();
+      return;
+    }
+
+    if (data.type === 'agy-cream-theme-sync' && IS_TOP) {
       return;
     }
 
