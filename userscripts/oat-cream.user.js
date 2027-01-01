@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Oat Cream Reader (燕麦鼠尾草阅读样式)
 // @namespace    https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60
-// @version      0.9.9.4
+// @version      0.9.9.5
 // @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 羊皮手记 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑丝绒 / 草莓奶龙十套主题，支持 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、字号全局/仅对话切换、弹窗底色保护、装扮贴图自由透明度、台词高亮与 MCP 跑团面板联动
 // @author       Custom Cream UI
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
@@ -27,7 +27,7 @@
 
   const IS_TOP = window.top === window.self;
   const IS_MCP_APP_FRAME = /\.scf\.usercontent\.goog$/i.test(location.host || '');
-  const SCRIPT_VERSION = '0.9.9.4';
+  const SCRIPT_VERSION = '0.9.9.5';
   const QR_DOCK_ID = 'agy-cream-qr-dock';
   const FRAME_ID = IS_TOP ? 'top' : `sub_${Math.random().toString(36).slice(2, 7)}`;
   const PAGE_WIN = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
@@ -412,37 +412,37 @@
       name: '草莓奶龙',
       iconType: 'strawberry',
       mode: 'light',
-      swatch: '#F8E7EA',
-      dot: '#C98591',
-      canvas: '#FBF7F6',
-      canvasRgb: '251, 247, 246',
-      sidebar: '#F6ECEE',
-      popover: '#FFFBFB',
-      preBg: '#F5ECEE',
-      oat: '#F4E4E7',
-      oatDeep: '#ECD6DA',
-      inputMatte: 'rgba(247, 234, 237, 0.74)',
-      inputMatteFocus: 'rgba(252, 244, 246, 0.92)',
-      codeBg: 'rgba(164, 114, 121, 0.10)',
-      text: '#4E3E40',
-      strong: '#3A2B2E',
-      textSub: '#8F777B',
-      textMuted: '#B59FA3',
-      accent: '#C98591',
+      swatch: '#F4E2E5',
+      dot: '#D99AA3',
+      canvas: '#FFF7F8',
+      canvasRgb: '255, 247, 248',
+      sidebar: '#F6E9EB',
+      popover: '#FFFBFC',
+      preBg: '#F8ECEE',
+      oat: '#F4E2E5',
+      oatDeep: '#ECD5D9',
+      inputMatte: 'rgba(247, 232, 235, 0.82)',
+      inputMatteFocus: 'rgba(255, 247, 248, 0.94)',
+      codeBg: 'rgba(92, 74, 61, 0.085)',
+      text: '#5C4A3D',
+      strong: '#46372C',
+      textSub: '#9B8579',
+      textMuted: '#BEA8A2',
+      accent: '#D99AA3',
       accentText: '#FFFFFF',
-      accentSoft: 'rgba(201, 133, 145, 0.17)',
-      sidebarSec: 'rgba(154, 112, 119, 0.10)',
-      sidebarMuted: 'rgba(154, 112, 119, 0.065)',
-      hairline: 'rgba(168, 126, 133, 0.14)',
-      hairlineStrong: 'rgba(168, 126, 133, 0.25)',
-      scrim: 'rgba(78, 62, 64, 0.20)',
+      accentSoft: 'rgba(217, 154, 163, 0.22)',
+      sidebarSec: 'rgba(92, 74, 61, 0.085)',
+      sidebarMuted: 'rgba(92, 74, 61, 0.055)',
+      hairline: 'rgba(217, 154, 163, 0.18)',
+      hairlineStrong: 'rgba(217, 154, 163, 0.34)',
+      scrim: 'rgba(92, 74, 61, 0.20)',
       grainOpacity: '0.016',
-      panelBg: 'rgba(255, 250, 251, 0.95)',
-      panelShadow: '0 10px 28px rgba(138, 92, 100, 0.13)',
-      dialogue: '#B65F73',
-      dialogueQuote: 'rgba(182, 95, 115, 0.56)',
-      dialogueAlt: '#8D6A74',
-      dialogueAltQuote: 'rgba(141, 106, 116, 0.54)',
+      panelBg: 'rgba(255, 251, 252, 0.96)',
+      panelShadow: '0 10px 28px rgba(92, 74, 61, 0.11)',
+      dialogue: '#C97E8B',
+      dialogueQuote: 'rgba(201, 126, 139, 0.58)',
+      dialogueAlt: '#A8847C',
+      dialogueAltQuote: 'rgba(168, 132, 124, 0.54)',
       stripes: 'strawberry',
       lace: 'strawberry',
       trpgDecor: ''
@@ -869,12 +869,12 @@
       ? (t.stripes === 'strawberry'
         ? `
         html, body, [class*="bg-shell"], [class*="bg-background"] {
-          background-color: #FBF7F6 !important;
+          background-color: #FFF7F8 !important;
           background-image: linear-gradient(
             180deg,
-            rgba(244, 224, 228, 0.56) 0px,
-            rgba(250, 239, 241, 0.24) 84px,
-            rgba(251, 247, 246, 0) 170px
+            rgba(244, 226, 229, 0.58) 0px,
+            rgba(255, 242, 244, 0.24) 84px,
+            rgba(255, 247, 248, 0) 170px
           ) !important;
           background-attachment: fixed !important;
         }
