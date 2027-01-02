@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Oat Cream Reader (燕麦鼠尾草阅读样式)
 // @namespace    https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60
-// @version      0.9.9.12
-// @description  暮雨花窗 / 朝雾花窗 / 燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书黄页 / 暖暖奶茶 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑粉回响 / 草莓奶龙 / 山间晚雾 / 小林一茶十四套主题，支持花窗对称圆角雾玻璃与横竖屏高清底图缓存、暮雨/夜雨天色、窗景微动与自由透明度调节，兼容 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、全页字体切换、字号全局/仅对话切换、弹窗底色保护、台词高亮与 MCP 跑团面板联动
+// @version      0.9.9.13
+// @description  暮雨花窗 / 朝雾花窗 / 燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书黄页 / 暖暖奶茶 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑粉回响 / 草莓奶龙 / 山间晚雾 / 小林一茶十四套主题，支持花窗对称圆角雾玻璃阅读舱与上下柔和渐隐、对称全圆角导航列表、横竖屏高清底图缓存、暮雨/夜雨天色、窗景微动与自由透明度调节，兼容 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、全页字体切换、字号全局/仅对话切换、弹窗底色保护、台词高亮与 MCP 跑团面板联动
 // @author       Custom Cream UI
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
 // @downloadURL  https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
@@ -29,7 +29,7 @@
 
   const IS_TOP = window.top === window.self;
   const IS_MCP_APP_FRAME = /\.scf\.usercontent\.goog$/i.test(location.host || '');
-  const SCRIPT_VERSION = '0.9.9.12';
+  const SCRIPT_VERSION = '0.9.9.13';
   const QR_DOCK_ID = 'agy-cream-qr-dock';
   const FRAME_ID = IS_TOP ? 'top' : `sub_${Math.random().toString(36).slice(2, 7)}`;
   const PAGE_WIN = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
@@ -1584,6 +1584,31 @@
     const mainCabinShadow = !isDark
       ? '0 10px 30px rgba(68, 92, 118, 0.12)'
       : '0 10px 30px rgba(4, 9, 18, 0.22)';
+    const cabinFadeAlpha = cardOp <= 0.04
+      ? 0.14
+      : Math.min(0.96, Math.max(0.74, cardOp + 0.30));
+    const cabinFadeMidAlpha = Number((cabinFadeAlpha * 0.52).toFixed(3));
+    const cabinFadeColor = !isDark
+      ? `rgba(246, 250, 255, ${cabinFadeAlpha.toFixed(2)})`
+      : `rgba(12, 18, 28, ${cabinFadeAlpha.toFixed(2)})`;
+    const cabinFadeMidColor = !isDark
+      ? `rgba(246, 250, 255, ${cabinFadeMidAlpha.toFixed(3)})`
+      : `rgba(12, 18, 28, ${cabinFadeMidAlpha.toFixed(3)})`;
+    const navItemBg = !isDark
+      ? 'rgba(248, 251, 255, 0.36)'
+      : 'rgba(14, 21, 33, 0.36)';
+    const navItemHoverBg = !isDark
+      ? 'rgba(250, 253, 255, 0.56)'
+      : 'rgba(20, 30, 46, 0.54)';
+    const navItemActiveBg = !isDark
+      ? 'rgba(252, 254, 255, 0.80)'
+      : 'rgba(24, 36, 54, 0.78)';
+    const navItemActiveShadow = !isDark
+      ? '0 5px 16px rgba(68, 96, 126, 0.12)'
+      : '0 5px 18px rgba(4, 9, 18, 0.34)';
+    const navItemBlurCss = blurPx > 0
+      ? (isDark ? `blur(${Math.min(10, blurPx)}px) brightness(0.88)` : `blur(${Math.min(10, blurPx)}px) saturate(118%)`)
+      : 'none';
 
     const pureShellBg = !isDark
       ? `radial-gradient(ellipse 46% 36% at 86% 14%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.36) 44%, rgba(244, 247, 250, 0) 76%),
@@ -1665,12 +1690,19 @@
           padding: 10px 15px !important;
         }
         @media (max-width: 768px) {
+          /* 手机端由固定视口 20px 圆角雾玻璃阅读舱承托，单条回复正文通透排布 */
           [data-testid="agent-response"],
           [data-testid="agent-message-bubble"],
           [data-testid="planner-response-text"]:not([data-testid="agent-response"] *):not([data-testid="agent-message-bubble"] *) {
-            border-radius: 18px !important;
-            padding: 11px 13px !important;
-            margin: 8px 0 !important;
+            border-radius: 0 !important;
+            background: transparent !important;
+            background-color: transparent !important;
+            -webkit-backdrop-filter: none !important;
+            backdrop-filter: none !important;
+            border: none !important;
+            box-shadow: none !important;
+            padding: 4px 2px !important;
+            margin: 6px 0 !important;
           }
         }
       `
@@ -1752,6 +1784,10 @@
           border: none !important;
           overflow: hidden !important;
         }
+        [data-agy-fw-chat-scroll="1"] {
+          -webkit-mask-image: linear-gradient(to bottom, transparent 0px, #000 18px, #000 calc(100% - 22px), transparent 100%) !important;
+          mask-image: linear-gradient(to bottom, transparent 0px, #000 18px, #000 calc(100% - 22px), transparent 100%) !important;
+        }
       }
 
       @media (max-width: 768px) {
@@ -1760,7 +1796,7 @@
           gap: 0 !important;
         }
         ${sidebarSel} {
-          border-radius: 0 20px 20px 0 !important;
+          border-radius: 0 !important;
         }
         ${mainAreaSel} {
           border-radius: 0 !important;
@@ -1775,6 +1811,91 @@
           backdrop-filter: ${mobileTopbarBlurCss} !important;
           box-shadow: ${mobileTopbarShadow} !important;
         }
+        /* 手机端固定视口 20px 圆角雾玻璃阅读舱（与底部 24px 输入舱左右同宽对齐） */
+        [data-agy-fw-chat-scroll="1"] {
+          box-sizing: border-box !important;
+          position: relative !important;
+          margin: 8px 12px 10px 12px !important;
+          width: calc(100% - 24px) !important;
+          max-width: calc(100% - 24px) !important;
+          border-radius: 20px !important;
+          background: ${cardBg} !important;
+          background-color: ${cardBg} !important;
+          -webkit-backdrop-filter: ${cardBlurCss} !important;
+          backdrop-filter: ${cardBlurCss} !important;
+          border: none !important;
+          box-shadow: ${cardShadow} !important;
+          padding: 0 16px !important;
+          overflow-x: hidden !important;
+          overflow-y: auto !important;
+          -webkit-overflow-scrolling: touch !important;
+        }
+        [data-agy-fw-chat-scroll="1"]::before {
+          content: "" !important;
+          display: block !important;
+          position: sticky !important;
+          top: 0 !important;
+          left: 0 !important;
+          right: 0 !important;
+          width: calc(100% + 32px) !important;
+          height: 30px !important;
+          margin: 0 -16px -20px -16px !important;
+          pointer-events: none !important;
+          z-index: 5 !important;
+          flex-shrink: 0 !important;
+          background: linear-gradient(to bottom, ${cabinFadeColor} 0%, ${cabinFadeColor} 22%, ${cabinFadeMidColor} 62%, transparent 100%) !important;
+        }
+        [data-agy-fw-chat-scroll="1"]::after {
+          content: "" !important;
+          display: block !important;
+          position: sticky !important;
+          bottom: 0 !important;
+          left: 0 !important;
+          right: 0 !important;
+          width: calc(100% + 32px) !important;
+          height: 36px !important;
+          margin: -24px -16px 0 -16px !important;
+          pointer-events: none !important;
+          z-index: 5 !important;
+          flex-shrink: 0 !important;
+          background: linear-gradient(to top, ${cabinFadeColor} 0%, ${cabinFadeColor} 24%, ${cabinFadeMidColor} 64%, transparent 100%) !important;
+        }
+        ${composerCoreSel} {
+          box-sizing: border-box !important;
+          margin-left: 12px !important;
+          margin-right: 12px !important;
+          width: calc(100% - 24px) !important;
+          max-width: calc(100% - 24px) !important;
+        }
+      }
+
+      /* 首页与侧栏导航列表：对称全圆角柔和玻璃项与上下对称渐隐 */
+      [data-agy-fw-nav-item="1"] {
+        box-sizing: border-box !important;
+        border-radius: 16px !important;
+        margin: 4px 12px !important;
+        width: calc(100% - 24px) !important;
+        max-width: calc(100% - 24px) !important;
+        background: ${navItemBg} !important;
+        background-color: ${navItemBg} !important;
+        -webkit-backdrop-filter: ${navItemBlurCss} !important;
+        backdrop-filter: ${navItemBlurCss} !important;
+        border: none !important;
+        box-shadow: none !important;
+      }
+      [data-agy-fw-nav-item="1"]:hover {
+        background: ${navItemHoverBg} !important;
+        background-color: ${navItemHoverBg} !important;
+      }
+      [data-agy-fw-nav-item="1"]:is([aria-current="page"], [aria-selected="true"], [data-active="true"], [data-state="active"], .active, .selected, .mat-mdc-list-item-active) {
+        background: ${navItemActiveBg} !important;
+        background-color: ${navItemActiveBg} !important;
+        box-shadow: ${navItemActiveShadow} !important;
+      }
+      [data-agy-fw-list-scroll="1"] {
+        overflow-x: hidden !important;
+        -webkit-mask-image: linear-gradient(to bottom, transparent 0px, #000 14px, #000 calc(100% - 28px), transparent 100%) !important;
+        mask-image: linear-gradient(to bottom, transparent 0px, #000 14px, #000 calc(100% - 28px), transparent 100%) !important;
       }
 
       ${cardRules}
@@ -3305,6 +3426,234 @@
       fx.dataset.fxSig = fxSig;
       buildFlowerFxNodes(fx, t.id, isPure);
     }
+  }
+
+  // =========================================================
+  // 花窗主题轻量 DOM 布局标记器（识别真实对话滚动舱与导航列表项）
+  // =========================================================
+  const FLOWER_CHAT_SCROLL_ATTR = 'data-agy-fw-chat-scroll';
+  const FLOWER_NAV_ITEM_ATTR = 'data-agy-fw-nav-item';
+  const FLOWER_LIST_SCROLL_ATTR = 'data-agy-fw-list-scroll';
+  const FLOWER_EXCLUDED_ZONE_SEL = [
+    '[role="dialog"]',
+    '[role="alertdialog"]',
+    '[aria-modal="true"]',
+    '[role="menu"]',
+    '[role="listbox"]',
+    'header',
+    '[role="banner"]',
+    '.surface-composer',
+    '.surface-composer-card',
+    '[id="antigravity.agentSidePanelInputBox"]',
+    '[data-testid="agent-input-box"]',
+    '#agy-cream-switcher-host',
+    '#agy-cream-qr-dock',
+    '#agy-cream-panel',
+    '[data-ag-rewrite-ignore="1"]'
+  ].join(', ');
+  const FLOWER_SIDEBAR_ZONE_SEL = 'aside, nav, [role="navigation"], [role="complementary"], [data-slot="sidebar"], [data-testid="sidebar"], [class*="sidebar" i], .mat-drawer, .mat-sidenav';
+  const FLOWER_CHAT_ANCHOR_SEL = '[data-testid="agent-response"], [data-testid="agent-message-bubble"], [data-testid="planner-response-text"], [data-testid="user-message-content"], [data-testid="user-message-bubble"], [data-markdown-root]';
+  const FLOWER_NAV_CANDIDATE_SEL = 'a, button, [role="listitem"], [role="treeitem"], .mat-mdc-list-item, [role="option"], [data-testid*="conversation" i], [data-testid*="project" i], [data-testid*="nav" i], [class*="list-item" i], [class*="nav-item" i], [class*="rounded-r"]';
+  const flowerOneSideSeen = new WeakSet();
+  let flowerLayoutTimer = null;
+  let flowerLayoutObserver = null;
+
+  function isFlowerScrollableY(el) {
+    if (!el || el.nodeType !== 1 || el === document.body || el === document.documentElement) return false;
+    let cs;
+    try { cs = window.getComputedStyle(el); } catch { return false; }
+    if (!cs) return false;
+    const oy = cs.overflowY || '';
+    if (oy !== 'auto' && oy !== 'scroll' && oy !== 'overlay') return false;
+    const rect = el.getBoundingClientRect();
+    return rect.width >= 160 && rect.height >= 120;
+  }
+
+  function isFlowerExcludedEl(el) {
+    if (!el || el.nodeType !== 1) return true;
+    return Boolean(el.closest(FLOWER_EXCLUDED_ZONE_SEL));
+  }
+
+  function clearFlowerLayoutMarks() {
+    if (flowerLayoutTimer) {
+      clearTimeout(flowerLayoutTimer);
+      flowerLayoutTimer = null;
+    }
+    if (!document.documentElement) return;
+    const nodes = document.querySelectorAll(`[${FLOWER_CHAT_SCROLL_ATTR}], [${FLOWER_NAV_ITEM_ATTR}], [${FLOWER_LIST_SCROLL_ATTR}]`);
+    for (let i = 0; i < nodes.length; i++) {
+      nodes[i].removeAttribute(FLOWER_CHAT_SCROLL_ATTR);
+      nodes[i].removeAttribute(FLOWER_NAV_ITEM_ATTR);
+      nodes[i].removeAttribute(FLOWER_LIST_SCROLL_ATTR);
+    }
+  }
+
+  function stopFlowerLayoutObserver() {
+    if (flowerLayoutObserver) {
+      try { flowerLayoutObserver.disconnect(); } catch { /* ignore */ }
+      flowerLayoutObserver = null;
+    }
+  }
+
+  function syncFlowerLayoutMarks() {
+    if (IS_MCP_APP_FRAME || !document.body) return;
+    const t = THEMES[prefs.theme] || THEMES.sage;
+    if (!prefs.enabled || !isFlowerTheme(t)) {
+      stopFlowerLayoutObserver();
+      clearFlowerLayoutMarks();
+      return;
+    }
+
+    // 1. 识别真实对话垂直滚动容器
+    let chatScrollTarget = null;
+    const anchors = document.querySelectorAll(FLOWER_CHAT_ANCHOR_SEL);
+    if (anchors.length) {
+      const scoreMap = new Map();
+      for (let i = 0; i < anchors.length; i++) {
+        const a = anchors[i];
+        if (isFlowerExcludedEl(a) || a.closest(FLOWER_SIDEBAR_ZONE_SEL)) continue;
+        let cur = a.parentElement;
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+          if (isFlowerExcludedEl(cur) || cur.matches(FLOWER_SIDEBAR_ZONE_SEL)) break;
+          if (isFlowerScrollableY(cur)) {
+            scoreMap.set(cur, (scoreMap.get(cur) || 0) + 1);
+            break;
+          }
+          cur = cur.parentElement;
+        }
+      }
+      let bestScore = -1;
+      for (const [el, count] of scoreMap.entries()) {
+        if (count > bestScore) {
+          bestScore = count;
+          chatScrollTarget = el;
+        }
+      }
+    }
+
+    const prevChats = document.querySelectorAll(`[${FLOWER_CHAT_SCROLL_ATTR}]`);
+    for (let i = 0; i < prevChats.length; i++) {
+      if (prevChats[i] !== chatScrollTarget) prevChats[i].removeAttribute(FLOWER_CHAT_SCROLL_ATTR);
+    }
+    if (chatScrollTarget && chatScrollTarget.getAttribute(FLOWER_CHAT_SCROLL_ATTR) !== '1') {
+      chatScrollTarget.setAttribute(FLOWER_CHAT_SCROLL_ATTR, '1');
+    }
+
+    // 2. 识别侧栏与手机首页导航列表项及列表滚动区
+    const navTargets = new Set();
+    const listScrollTargets = new Set();
+    const roots = [];
+    const sideRoots = document.querySelectorAll(FLOWER_SIDEBAR_ZONE_SEL);
+    for (let i = 0; i < sideRoots.length; i++) {
+      if (!isFlowerExcludedEl(sideRoots[i])) roots.push(sideRoots[i]);
+    }
+    if (!chatScrollTarget) {
+      const mainRoots = document.querySelectorAll('main, [role="main"], .app-container');
+      for (let i = 0; i < mainRoots.length; i++) {
+        if (!isFlowerExcludedEl(mainRoots[i])) roots.push(mainRoots[i]);
+      }
+      if (!roots.length) roots.push(document.body);
+    }
+
+    const candidateSet = new Set();
+    for (let r = 0; r < roots.length; r++) {
+      const root = roots[r];
+      const list = root.querySelectorAll(FLOWER_NAV_CANDIDATE_SEL);
+      for (let i = 0; i < list.length; i++) candidateSet.add(list[i]);
+    }
+
+    const matchedList = [];
+    for (const el of candidateSet) {
+      if (isFlowerExcludedEl(el)) continue;
+      if (chatScrollTarget && (el === chatScrollTarget || chatScrollTarget.contains(el))) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 140 || rect.height < 28 || rect.height > 68) continue;
+
+      let cs;
+      try { cs = window.getComputedStyle(el); } catch { continue; }
+      if (!cs || cs.display === 'none' || cs.visibility === 'hidden') continue;
+
+      const tl = parseFloat(cs.borderTopLeftRadius) || 0;
+      const tr = parseFloat(cs.borderTopRightRadius) || 0;
+      const bl = parseFloat(cs.borderBottomLeftRadius) || 0;
+      const br = parseFloat(cs.borderBottomRightRadius) || 0;
+      const hasOneSideRadius = (tl <= 1 && tr >= 8) || (bl <= 1 && br >= 8);
+      if (hasOneSideRadius) flowerOneSideSeen.add(el);
+
+      const isSemanticNav = el.matches('a, button, [role="listitem"], [role="treeitem"], .mat-mdc-list-item, [role="option"]');
+      if (hasOneSideRadius || flowerOneSideSeen.has(el) || isSemanticNav) {
+        matchedList.push(el);
+      }
+    }
+
+    // 只保留最内层实际列表项，防止父子同时缩进
+    for (let i = 0; i < matchedList.length; i++) {
+      const el = matchedList[i];
+      let hasChildMatch = false;
+      for (let j = 0; j < matchedList.length; j++) {
+        if (i !== j && el.contains(matchedList[j])) {
+          hasChildMatch = true;
+          break;
+        }
+      }
+      if (!hasChildMatch) navTargets.add(el);
+    }
+
+    for (const item of navTargets) {
+      let cur = item.parentElement;
+      while (cur && cur !== document.body && cur !== document.documentElement) {
+        if (cur === chatScrollTarget || isFlowerExcludedEl(cur)) break;
+        if (isFlowerScrollableY(cur)) {
+          listScrollTargets.add(cur);
+          break;
+        }
+        cur = cur.parentElement;
+      }
+    }
+
+    const prevNavs = document.querySelectorAll(`[${FLOWER_NAV_ITEM_ATTR}]`);
+    for (let i = 0; i < prevNavs.length; i++) {
+      if (!navTargets.has(prevNavs[i])) prevNavs[i].removeAttribute(FLOWER_NAV_ITEM_ATTR);
+    }
+    for (const item of navTargets) {
+      if (item.getAttribute(FLOWER_NAV_ITEM_ATTR) !== '1') {
+        item.setAttribute(FLOWER_NAV_ITEM_ATTR, '1');
+      }
+    }
+
+    const prevLists = document.querySelectorAll(`[${FLOWER_LIST_SCROLL_ATTR}]`);
+    for (let i = 0; i < prevLists.length; i++) {
+      if (!listScrollTargets.has(prevLists[i])) prevLists[i].removeAttribute(FLOWER_LIST_SCROLL_ATTR);
+    }
+    for (const sc of listScrollTargets) {
+      if (sc.getAttribute(FLOWER_LIST_SCROLL_ATTR) !== '1') {
+        sc.setAttribute(FLOWER_LIST_SCROLL_ATTR, '1');
+      }
+    }
+  }
+
+  function scheduleFlowerLayoutSync(delay = 180) {
+    if (IS_MCP_APP_FRAME) return;
+    if (flowerLayoutTimer) clearTimeout(flowerLayoutTimer);
+    flowerLayoutTimer = setTimeout(() => {
+      flowerLayoutTimer = null;
+      syncFlowerLayoutMarks();
+    }, delay);
+  }
+
+  function startFlowerLayoutObserver() {
+    if (IS_MCP_APP_FRAME || !document.body || flowerLayoutObserver) return;
+    const t = THEMES[prefs.theme] || THEMES.sage;
+    if (!prefs.enabled || !isFlowerTheme(t)) return;
+    flowerLayoutObserver = new MutationObserver((mutations) => {
+      for (let i = 0; i < mutations.length; i++) {
+        if (mutations[i].type === 'childList' && (mutations[i].addedNodes.length || mutations[i].removedNodes.length)) {
+          scheduleFlowerLayoutSync(180);
+          return;
+        }
+      }
+    });
+    flowerLayoutObserver.observe(document.body, { childList: true, subtree: true });
   }
 
   function ensureMeta() {
@@ -5429,6 +5778,16 @@
     }
     renderBgLayer();
     renderFlowerFxLayer();
+    if (!IS_MCP_APP_FRAME) {
+      if (prefs.enabled && isFlowerTheme(prefs.theme)) {
+        syncFlowerLayoutMarks();
+        startFlowerLayoutObserver();
+        scheduleFlowerLayoutSync(180);
+      } else {
+        stopFlowerLayoutObserver();
+        clearFlowerLayoutMarks();
+      }
+    }
     broadcastThemeToSubframes();
     if (!IS_MCP_APP_FRAME) {
       if (!prefs.enabled || prefs.dialogueHighlight === 'off') clearDialogueHighlights();
@@ -7455,6 +7814,10 @@
     setTimeout(() => {
       renderBgLayer();
       renderFlowerFxLayer();
+      if (prefs.enabled && isFlowerTheme(prefs.theme)) {
+        syncFlowerLayoutMarks();
+        startFlowerLayoutObserver();
+      }
       startIframeThemeObserver();
       if (!IS_TOP) refreshDialogueHighlights();
       if (IS_TOP) renderSwitcherUI();
@@ -7469,6 +7832,7 @@
       flowerOrientTimer = setTimeout(() => {
         flowerOrientTimer = null;
         if (!prefs.enabled || !isFlowerTheme(prefs.theme)) return;
+        scheduleFlowerLayoutSync(180);
         const nextOri = getFlowerOrient();
         if (nextOri === lastFlowerOrient) return;
         lastFlowerOrient = nextOri;
