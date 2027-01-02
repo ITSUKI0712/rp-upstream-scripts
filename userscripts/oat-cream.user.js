@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Oat Cream Reader (燕麦鼠尾草阅读样式)
 // @namespace    https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60
-// @version      0.9.9.10
+// @version      0.9.9.11
 // @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 暖暖奶茶 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑粉回响 / 草莓奶龙 / 山间晚雾 / 小林一茶十二套主题，支持 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、全页字体切换（内置寒蝉全圆体与整段粘贴自定义字体）、字号全局/仅对话切换、弹窗底色保护、装扮贴图自由透明度、台词高亮与 MCP 跑团面板联动
 // @author       Custom Cream UI
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
@@ -3401,6 +3401,10 @@
         if (!IS_MCP_APP_FRAME) {
           const isNew = !qrDockExternalItems.has(idKey);
           const shimmerMode = data.shimmer === 'reached' ? 'reached' : (data.shimmer === 'near' || data.shimmer === true ? 'near' : '');
+          const rawProgress = typeof data.progress === 'number' ? data.progress : (typeof data.fillPct === 'number' ? data.fillPct : null);
+          const progressVal = rawProgress !== null && Number.isFinite(rawProgress)
+            ? Math.max(0, Math.min(100, Math.round(rawProgress)))
+            : null;
           qrDockExternalItems.set(idKey, {
             id: idKey,
             label: String(data.label || data.id),
@@ -3409,7 +3413,8 @@
             online: Boolean(data.online),
             badge: Number(data.badge) || 0,
             icon: data.icon || '',
-            shimmer: shimmerMode
+            shimmer: shimmerMode,
+            progress: progressVal
           });
           renderQrDock();
           if (isNew && prefs.dockMode === 'composer' && prefs.showFab && findComposerAnchor()) {
@@ -3441,6 +3446,10 @@
       const idKey = String(data.id);
       const isNew = !qrDockExternalItems.has(idKey);
       const shimmerMode = data.shimmer === 'reached' ? 'reached' : (data.shimmer === 'near' || data.shimmer === true ? 'near' : '');
+      const rawProgress = typeof data.progress === 'number' ? data.progress : (typeof data.fillPct === 'number' ? data.fillPct : null);
+      const progressVal = rawProgress !== null && Number.isFinite(rawProgress)
+        ? Math.max(0, Math.min(100, Math.round(rawProgress)))
+        : null;
       qrDockExternalItems.set(idKey, {
         id: idKey,
         label: String(data.label || data.id),
@@ -3449,7 +3458,8 @@
         online: Boolean(data.online),
         badge: Number(data.badge) || 0,
         icon: data.icon || '',
-        shimmer: shimmerMode
+        shimmer: shimmerMode,
+        progress: progressVal
       });
       renderQrDock();
       if (isNew) {
@@ -3663,7 +3673,7 @@
     if (id === 'word-rewrite') return '净词';
     if (id === 'word-rewrite-mask' || /^打码(?:\s*[·•]\s*\d+)?$/.test(text)) return '打码';
     if (id === 'auto-compact') {
-      if (text === '水位') return '0K/180K';
+      if (!text || text === '水位') return '水位';
       return text.replace(/^(?:水位|到线)\s+/, '');
     }
     return text || String(id || '');
@@ -3839,7 +3849,7 @@
       prefs.theme,
       effectiveCollapsed ? '1' : '0',
       pinnedList.join(','),
-      externals.map((it) => `${it.id}|${it.label}|${it.title || ''}|${it.order}|${it.online ? 1 : 0}|${it.badge || 0}|${it.icon || ''}|${it.shimmer || ''}`).join(';')
+      externals.map((it) => `${it.id}|${it.label}|${it.title || ''}|${it.order}|${it.online ? 1 : 0}|${it.badge || 0}|${it.icon || ''}|${it.shimmer || ''}|${it.progress ?? ''}`).join(';')
     ].join('::');
 
     if (bar && bar.parentElement === document.body && !forceRebuild && lastQrDockSig === sig) {
@@ -3851,45 +3861,111 @@
     const csLock = t.mode === 'dark' ? 'only dark' : 'only light';
     const fontStack = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei UI",system-ui,sans-serif';
 
+    const parseHex = (hex) => {
+      const s = String(hex || '').trim();
+      const m6 = /^#([0-9a-f]{6})$/i.exec(s);
+      if (m6) {
+        const n = parseInt(m6[1], 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      }
+      const m3 = /^#([0-9a-f]{3})$/i.exec(s);
+      if (m3) {
+        return [parseInt(m3[1][0] + m3[1][0], 16), parseInt(m3[1][1] + m3[1][1], 16), parseInt(m3[1][2] + m3[1][2], 16)];
+      }
+      return [118, 141, 113];
+    };
+    const mixHex = (a, b, r) => {
+      const [r1, g1, b1] = parseHex(a);
+      const [r2, g2, b2] = parseHex(b);
+      const k = Math.max(0, Math.min(1, r));
+      return `rgb(${Math.round(r1 + (r2 - r1) * k)},${Math.round(g1 + (g2 - g1) * k)},${Math.round(b1 + (b2 - b1) * k)})`;
+    };
+    const hexRgba = (hex, a) => {
+      const [r, g, b] = parseHex(hex);
+      return `rgba(${r},${g},${b},${a})`;
+    };
+    const themeTone = t.dot || t.accent || '#768D71';
+    const isDarkTheme = t.mode === 'dark';
+    const toneKey = `${t.id}|${themeTone}|${isDarkTheme ? 'd' : 'l'}`;
+
     const maxShimmer = externals.some((it) => it.shimmer === 'reached')
       ? 'reached'
       : externals.some((it) => it.shimmer === 'near')
       ? 'near'
       : '';
 
-    if (!document.getElementById('agy-qr-dock-fx-style')) {
-      const fx = document.createElement('style');
+    let fx = document.getElementById('agy-qr-dock-fx-style');
+    if (!fx) {
+      fx = document.createElement('style');
       fx.id = 'agy-qr-dock-fx-style';
+      (document.head || document.documentElement).appendChild(fx);
+    }
+    if (fx.dataset.toneKey !== toneKey) {
+      fx.dataset.toneKey = toneKey;
+      const glowA = `0 2px 11px ${hexRgba(themeTone, isDarkTheme ? 0.34 : 0.26)},0 0 0 0 ${hexRgba(themeTone, 0.16)}`;
+      const glowB = `0 4px 18px ${hexRgba(themeTone, isDarkTheme ? 0.56 : 0.44)},0 0 11px 2px ${hexRgba(themeTone, isDarkTheme ? 0.30 : 0.24)}`;
       fx.textContent = [
         `#${QR_DOCK_ID} ::-webkit-scrollbar{display:none !important;width:0 !important;height:0 !important;}`,
         '@keyframes agyQrShimmerFlow{0%{background-position:220% 50%}100%{background-position:-40% 50%}}',
-        '@keyframes agyQrGlowPulse{0%,100%{box-shadow:0 2px 10px rgba(245,211,92,0.34),0 0 0 0 rgba(245,211,92,0.18)}50%{box-shadow:0 3px 16px rgba(245,211,92,0.58),0 0 12px 2px rgba(250,226,128,0.34)}}'
+        `@keyframes agyQrGlowPulse{0%,100%{box-shadow:${glowA}}50%{box-shadow:${glowB}}}`
       ].join('');
-      (document.head || document.documentElement).appendChild(fx);
     }
 
     const buildShimmerExtraCss = (mode) => {
       if (!mode) return '';
       if (mode === 'reached') {
-        const grad = t.mode === 'dark'
-          ? `linear-gradient(110deg,${t.popover} 0%,rgba(245,211,92,0.24) 28%,rgba(255,244,184,0.46) 50%,rgba(245,211,92,0.24) 72%,${t.popover} 100%)`
-          : `linear-gradient(110deg,${t.popover} 0%,#fdf4c6 26%,#fae384 44%,#fffef5 52%,#fae384 60%,#fdf4c6 78%,${t.popover} 100%)`;
+        const grad = isDarkTheme
+          ? `linear-gradient(110deg,${mixHex(t.popover, themeTone, 0.16)} 0%,${mixHex(t.popover, themeTone, 0.34)} 26%,${mixHex(t.popover, themeTone, 0.52)} 45%,${mixHex(themeTone, '#ffffff', 0.34)} 52%,${mixHex(t.popover, themeTone, 0.52)} 59%,${mixHex(t.popover, themeTone, 0.34)} 76%,${mixHex(t.popover, themeTone, 0.16)} 100%)`
+          : `linear-gradient(110deg,${mixHex(t.popover, themeTone, 0.10)} 0%,${mixHex(t.popover, themeTone, 0.24)} 26%,${mixHex(t.popover, themeTone, 0.38)} 45%,${mixHex(t.popover, '#ffffff', 0.78)} 52%,${mixHex(t.popover, themeTone, 0.38)} 59%,${mixHex(t.popover, themeTone, 0.24)} 76%,${mixHex(t.popover, themeTone, 0.10)} 100%)`;
         return [
           `background-image:${grad} !important`,
           'background-size:260% 100% !important',
-          'animation:agyQrShimmerFlow 2.1s linear infinite,agyQrGlowPulse 2.1s ease-in-out infinite !important',
+          `color:${t.strong} !important`,
+          'animation:agyQrShimmerFlow 2.2s linear infinite,agyQrGlowPulse 2.2s ease-in-out infinite !important',
           'font-weight:600 !important'
         ].join(';');
       }
-      const gradNear = t.mode === 'dark'
-        ? `linear-gradient(110deg,${t.popover} 0%,${t.popover} 26%,rgba(245,211,92,0.16) 44%,rgba(255,244,184,0.30) 52%,rgba(245,211,92,0.16) 60%,${t.popover} 76%,${t.popover} 100%)`
-        : `linear-gradient(110deg,${t.popover} 0%,${t.popover} 24%,#fcf4ce 44%,#fffdf4 52%,#fcf4ce 60%,${t.popover} 78%,${t.popover} 100%)`;
+      const gradNear = isDarkTheme
+        ? `linear-gradient(110deg,${t.popover} 0%,${t.popover} 26%,${mixHex(t.popover, themeTone, 0.24)} 44%,${mixHex(themeTone, '#ffffff', 0.22)} 52%,${mixHex(t.popover, themeTone, 0.24)} 60%,${t.popover} 76%,${t.popover} 100%)`
+        : `linear-gradient(110deg,${t.popover} 0%,${t.popover} 26%,${mixHex(t.popover, themeTone, 0.20)} 44%,${mixHex(t.popover, '#ffffff', 0.74)} 52%,${mixHex(t.popover, themeTone, 0.20)} 60%,${t.popover} 76%,${t.popover} 100%)`;
       return [
         `background-image:${gradNear} !important`,
         'background-size:260% 100% !important',
-        'animation:agyQrShimmerFlow 3.2s linear infinite !important',
-        'box-shadow:0 2px 10px rgba(245,211,92,0.26) !important'
+        'animation:agyQrShimmerFlow 3.1s linear infinite !important',
+        `box-shadow:0 2px 11px ${hexRgba(themeTone, isDarkTheme ? 0.30 : 0.24)} !important`
       ].join(';');
+    };
+
+    const makeProgressRingSvg = (pct) => {
+      const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+      const r = 5.4;
+      const circ = 2 * Math.PI * r;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('width', '13');
+      svg.setAttribute('height', '13');
+      svg.setAttribute('viewBox', '0 0 16 16');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.style.cssText = 'width:13px !important;height:13px !important;transform:rotate(-90deg) !important;flex-shrink:0 !important;display:block !important;';
+      const bgCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      bgCircle.setAttribute('cx', '8');
+      bgCircle.setAttribute('cy', '8');
+      bgCircle.setAttribute('r', String(r));
+      bgCircle.setAttribute('fill', 'none');
+      bgCircle.setAttribute('stroke', hexRgba(themeTone, isDarkTheme ? 0.26 : 0.22));
+      bgCircle.setAttribute('stroke-width', '2.1');
+      const fgCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      fgCircle.setAttribute('cx', '8');
+      fgCircle.setAttribute('cy', '8');
+      fgCircle.setAttribute('r', String(r));
+      fgCircle.setAttribute('fill', 'none');
+      fgCircle.setAttribute('stroke', themeTone);
+      fgCircle.setAttribute('stroke-width', '2.1');
+      fgCircle.setAttribute('stroke-linecap', 'round');
+      fgCircle.setAttribute('stroke-dasharray', circ.toFixed(2));
+      fgCircle.setAttribute('stroke-dashoffset', (circ * (1 - clamped / 100)).toFixed(2));
+      svg.appendChild(bgCircle);
+      svg.appendChild(fgCircle);
+      return svg;
     };
 
     if (!bar) {
@@ -3964,14 +4040,17 @@
 
       const inner = [];
       const hideDot = shouldHideDockDot(entry.id);
-      if (entry.icon === 'phone') {
+      const hasProgressRing = typeof entry.progress === 'number' && Number.isFinite(entry.progress);
+      if (hasProgressRing) {
+        inner.push(makeProgressRingSvg(entry.progress));
+      } else if (entry.icon === 'phone') {
         inner.push(makeSvg('phone', 11, t.accent));
       } else if (entry.icon === 'stage' && !hideDot) {
-        const dotColor = entry.shimmer === 'reached' ? '#f0c438' : (entry.shimmer === 'near' ? '#f2cc4d' : (entry.online ? '#2e8b57' : t.textMuted));
+        const dotColor = entry.shimmer === 'reached' || entry.shimmer === 'near' ? themeTone : (entry.online ? '#2e8b57' : t.textMuted);
         inner.push(makeEl('span', `width:6px !important;height:6px !important;border-radius:50% !important;background:${dotColor} !important;display:inline-block !important;flex-shrink:0 !important;`));
       }
       const displayLabel = getDockDisplayLabel(entry.id, entry.label);
-      inner.push(makeEl('span', `color:${t.text} !important;background:transparent !important;`, { text: displayLabel }));
+      inner.push(makeEl('span', `color:${entry.shimmer === 'reached' ? t.strong : t.text} !important;background:transparent !important;`, { text: displayLabel }));
       if (entry.icon === 'phone') {
         inner.push(makeEl('span', `width:5.5px !important;height:5.5px !important;border-radius:50% !important;background:${entry.online ? '#22c55e' : '#d97706'} !important;display:inline-block !important;flex-shrink:0 !important;`));
       }
@@ -3992,9 +4071,12 @@
         ].join(';'), { text: Number(entry.badge) > 99 ? '99+' : String(entry.badge) }));
       }
 
-      const itemPillCss = entry.shimmer ? `${pillCss};${buildShimmerExtraCss(entry.shimmer)}` : pillCss;
+      const ringPadCss = hasProgressRing ? 'padding:0 10px 0 7px !important;gap:5px !important' : '';
+      const baseItemCss = ringPadCss ? `${pillCss};${ringPadCss}` : pillCss;
+      const itemPillCss = entry.shimmer ? `${baseItemCss};${buildShimmerExtraCss(entry.shimmer)}` : baseItemCss;
       return makeEl('button', itemPillCss, {
         type: 'button',
+        'data-qr-id': entry.id,
         title: entry.title || displayLabel,
         onclick: (e) => {
           e.stopPropagation();

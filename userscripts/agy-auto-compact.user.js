@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Antigravity Auto Compact (反重力缓存水位提醒)
 // @namespace    https://gist.github.com/Anyno001/712983709d1c630709f0e0aed0dce505
-// @version      1.0.10
-// @description  适配 Agy-RP 的网页/手机端缓存水位监测与快捷操作脚本：默认 180K 水位（支持快捷切换、自选输入与全局默认），以胶囊流光提示水位，自动跟随 oat-cream 皮肤主题与 QR 输入框工具栏，提供「发送存档指令」「复制续档指令」「发送原生大总结」一键快捷操作。
+// @version      1.0.11
+// @description  适配 Agy-RP 的网页/手机端缓存水位监测与快捷操作脚本：默认 180K 水位（支持快捷切换、自选输入与全局默认），外围以微型环形水位环与「水位」胶囊呈现并跟随当前皮肤流光，点开面板查看具体数字与一键快捷操作。
 // @author       Antigravity Auto Compact (Agy-RP Edition)
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/agy-auto-compact.user.js
 // @downloadURL  https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/agy-auto-compact.user.js
@@ -913,12 +913,20 @@
   // =========================================================
   // PART 2: 顶层 UI 帧（Shadow DOM · 自动联动 oat-cream 皮肤色板）
   // =========================================================
-  let shadowRoot, hostEl, pillEl, dotEl, pillTextEl, panelEl, toastEl;
+  let shadowRoot, hostEl, pillEl, dotEl, ringSvgEl, ringBgEl, ringFgEl, pillTextEl, panelEl, toastEl;
   let toastTimer = null;
   let panelOpen = false;
   let foldOpen = false;
   let qrDockActive = false;
   let lastActionTs = 0;
+  const RING_RADIUS = 5.4;
+  const RING_CIRC = 2 * Math.PI * RING_RADIUS;
+  let themeColors = {
+    tone: '#768D71',
+    base: '#FDFBF6',
+    strong: '#2E2823',
+    isDark: false,
+  };
   let liveInfo = {
     cid: '',
     title: '',
@@ -1013,6 +1021,109 @@
     }
   }
 
+  function parseAcColor(str, fallback = [118, 141, 113]) {
+    const s = String(str || '').trim();
+    const m6 = /^#([0-9a-f]{6})$/i.exec(s);
+    if (m6) {
+      const n = parseInt(m6[1], 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+    const m3 = /^#([0-9a-f]{3})$/i.exec(s);
+    if (m3) {
+      return [parseInt(m3[1][0] + m3[1][0], 16), parseInt(m3[1][1] + m3[1][1], 16), parseInt(m3[1][2] + m3[1][2], 16)];
+    }
+    const mr = /^rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)/i.exec(s);
+    if (mr) return [Math.round(Number(mr[1])), Math.round(Number(mr[2])), Math.round(Number(mr[3]))];
+    return fallback;
+  }
+
+  function mixAcColor(a, b, ratio) {
+    const [r1, g1, b1] = parseAcColor(a, [253, 251, 246]);
+    const [r2, g2, b2] = parseAcColor(b, [118, 141, 113]);
+    const k = Math.max(0, Math.min(1, ratio));
+    return `rgb(${Math.round(r1 + (r2 - r1) * k)}, ${Math.round(g1 + (g2 - g1) * k)}, ${Math.round(b1 + (b2 - b1) * k)})`;
+  }
+
+  function acRgba(c, alpha) {
+    const [r, g, b] = parseAcColor(c, [118, 141, 113]);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
+  function applyThemeVarsToHost() {
+    if (!hostEl) return;
+    const { tone, base, strong, isDark } = themeColors;
+    const nearGrad = isDark
+      ? `linear-gradient(110deg, ${base} 0%, ${base} 26%, ${mixAcColor(base, tone, 0.24)} 44%, ${mixAcColor(tone, '#ffffff', 0.22)} 52%, ${mixAcColor(base, tone, 0.24)} 60%, ${base} 76%, ${base} 100%)`
+      : `linear-gradient(110deg, ${base} 0%, ${base} 26%, ${mixAcColor(base, tone, 0.20)} 44%, ${mixAcColor(base, '#ffffff', 0.74)} 52%, ${mixAcColor(base, tone, 0.20)} 60%, ${base} 76%, ${base} 100%)`;
+    const reachedGrad = isDark
+      ? `linear-gradient(110deg, ${mixAcColor(base, tone, 0.16)} 0%, ${mixAcColor(base, tone, 0.34)} 26%, ${mixAcColor(base, tone, 0.52)} 45%, ${mixAcColor(tone, '#ffffff', 0.34)} 52%, ${mixAcColor(base, tone, 0.52)} 59%, ${mixAcColor(base, tone, 0.34)} 76%, ${mixAcColor(base, tone, 0.16)} 100%)`
+      : `linear-gradient(110deg, ${mixAcColor(base, tone, 0.10)} 0%, ${mixAcColor(base, tone, 0.24)} 26%, ${mixAcColor(base, tone, 0.38)} 45%, ${mixAcColor(base, '#ffffff', 0.78)} 52%, ${mixAcColor(base, tone, 0.38)} 59%, ${mixAcColor(base, tone, 0.24)} 76%, ${mixAcColor(base, tone, 0.10)} 100%)`;
+    hostEl.style.setProperty('--ac-tone', tone);
+    hostEl.style.setProperty('--ac-shimmer-near-grad', nearGrad);
+    hostEl.style.setProperty('--ac-shimmer-reached-grad', reachedGrad);
+    hostEl.style.setProperty('--ac-shimmer-fg', strong);
+    hostEl.style.setProperty('--ac-near-shadow', `0 3px 14px ${acRgba(tone, isDark ? 0.32 : 0.26)}`);
+    hostEl.style.setProperty('--ac-glow-a', `0 4px 15px ${acRgba(tone, isDark ? 0.36 : 0.28)}, 0 0 0 0 ${acRgba(tone, 0.18)}`);
+    hostEl.style.setProperty('--ac-glow-b', `0 6px 22px ${acRgba(tone, isDark ? 0.58 : 0.46)}, 0 0 13px 2px ${acRgba(tone, isDark ? 0.32 : 0.26)}`);
+    hostEl.style.setProperty('--ac-bar-grad', `linear-gradient(90deg, ${acRgba(tone, 0.68)} 0%, ${tone} 100%)`);
+    if (ringBgEl) ringBgEl.setAttribute('stroke', acRgba(tone, isDark ? 0.26 : 0.22));
+    if (ringFgEl) ringFgEl.setAttribute('stroke', tone);
+  }
+
+  function syncThemeFromPayload(payload) {
+    const pal = payload?.palette || payload;
+    if (!pal || typeof pal !== 'object') return false;
+    const isDark = pal.mode === 'dark' || payload?.mode === 'dark';
+    const tone = String(pal.dot || pal.accent || '').trim();
+    const base = String(pal.popover || pal.panelBg || '').trim();
+    const strong = String(pal.strong || pal.text || '').trim();
+    if (!tone && !base && !strong) return false;
+    themeColors = {
+      tone: tone || (isDark ? '#88A3B0' : '#768D71'),
+      base: base || (isDark ? '#1E2126' : '#FDFBF6'),
+      strong: strong || (isDark ? '#ECF0F6' : '#2E2823'),
+      isDark,
+    };
+    applyThemeVarsToHost();
+    return true;
+  }
+
+  function syncThemeFromDomOrCache() {
+    try {
+      const latest = PAGE_WIN.__AGY_CREAM_LATEST__ || window.__AGY_CREAM_LATEST__;
+      if (latest && syncThemeFromPayload(latest)) return;
+    } catch {}
+    try {
+      const cs = getComputedStyle(document.documentElement);
+      const accent = cs.getPropertyValue('--cream-accent').trim();
+      const popover = cs.getPropertyValue('--cream-popover').trim();
+      const strong = cs.getPropertyValue('--cream-strong').trim() || cs.getPropertyValue('--cream-text').trim();
+      if (accent || popover) {
+        const rgb = parseAcColor(popover || '#FDFBF6', [253, 251, 246]);
+        const lum = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000;
+        themeColors = {
+          tone: accent || themeColors.tone,
+          base: popover || themeColors.base,
+          strong: strong || (lum < 128 ? '#ECF0F6' : '#2E2823'),
+          isDark: lum < 128,
+        };
+        applyThemeVarsToHost();
+      }
+    } catch {}
+  }
+
+  function requestCreamTheme() {
+    if (!IS_TOP) return;
+    const req = { type: 'agy-cream-theme-request', app: 'agy-auto-compact', origin: location.origin };
+    try { PAGE_WIN.postMessage(req, '*'); } catch {}
+    if (HAS_UNSAFE_WIN) {
+      try { window.postMessage(req, '*'); } catch {}
+    }
+    for (const f of document.querySelectorAll('iframe')) {
+      try { f.contentWindow?.postMessage(req, '*'); } catch {}
+    }
+  }
+
   function computeShimmerState(used, threshold, stage) {
     if (stage === 'countdown' || stage === 'saving' || stage === 'compacting') return 'reached';
     if (!threshold || used <= 0) return '';
@@ -1022,10 +1133,16 @@
     return '';
   }
 
+  function computeWaterPercent(used, threshold) {
+    if (!threshold || threshold <= 0) return 0;
+    return Math.max(0, Math.min(100, Math.round((Math.max(0, used || 0) / threshold) * 100)));
+  }
+
   function registerToQrDock() {
     if (!IS_TOP) return;
     const cfg = resolveConfig(liveInfo.cid, liveInfo.maxCtx);
     const shimmer = computeShimmerState(liveInfo.used, cfg.threshold, liveInfo.pipelineStage);
+    const pct = computeWaterPercent(liveInfo.used, cfg.threshold);
     const ratioLabel = `${formatK(liveInfo.used)}/${formatK(cfg.threshold)}`;
     const label = liveInfo.pipelineStage === 'saving'
       ? '存档中'
@@ -1033,19 +1150,20 @@
       ? '大总结中'
       : liveInfo.pipelineStage === 'countdown'
       ? `自动 ${liveInfo.countdownRemain}s`
-      : ratioLabel;
+      : '水位';
     const msg = {
       type: 'agy-qr-dock-register',
       id: DOCK_ITEM_ID,
       label,
       title: shimmer === 'reached'
-        ? `已达设定水位（${ratioLabel}），点击处理`
-        : `缓存水位监测（${ratioLabel}）`,
+        ? `已达设定水位（${ratioLabel} · ${pct}%），点击查看与处理`
+        : `缓存水位（${ratioLabel} · ${pct}%），点击查看详情`,
       order: 44,
       online: Boolean(cfg.enabled || liveInfo.pipelineStage),
       badge: liveInfo.pipelineStage === 'countdown' ? liveInfo.countdownRemain : 0,
       icon: '',
       shimmer,
+      progress: pct,
     };
     try { PAGE_WIN.postMessage(msg, '*'); } catch {}
     if (HAS_UNSAFE_WIN) {
@@ -1101,31 +1219,40 @@
       .ac-pill {
         display: none;
         align-items: center;
-        gap: 6px;
-        padding: 6px 12px;
+        gap: 5px;
+        height: 24px;
+        padding: 0 10px 0 7px;
         border-radius: 999px;
         cursor: pointer;
         touch-action: none;
         background: var(--cream-popover, rgba(251, 252, 249, 0.96));
         color: var(--cream-text, #26302c);
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
         backdrop-filter: blur(12px);
         -webkit-backdrop-filter: blur(12px);
-        font-size: 11.5px;
+        font-size: 11px;
         font-weight: 550;
+        line-height: 1;
         user-select: none;
       }
+      .ac-ring {
+        width: 13px;
+        height: 13px;
+        transform: rotate(-90deg);
+        flex-shrink: 0;
+        display: block;
+      }
       .ac-pill.shimmer-near {
-        background-image: linear-gradient(110deg, var(--cream-popover, #fbfcf9) 0%, var(--cream-popover, #fbfcf9) 24%, #fcf4ce 44%, #fffef5 52%, #fcf4ce 60%, var(--cream-popover, #fbfcf9) 78%, var(--cream-popover, #fbfcf9) 100%);
+        background-image: var(--ac-shimmer-near-grad, linear-gradient(110deg, var(--cream-popover, #fbfcf9) 0%, var(--cream-popover, #fbfcf9) 26%, var(--cream-accent-soft, rgba(118, 141, 113, 0.22)) 44%, #ffffff 52%, var(--cream-accent-soft, rgba(118, 141, 113, 0.22)) 60%, var(--cream-popover, #fbfcf9) 76%, var(--cream-popover, #fbfcf9) 100%));
         background-size: 260% 100%;
-        animation: acShimmerFlow 3.2s linear infinite;
-        box-shadow: 0 4px 16px rgba(240, 211, 102, 0.28);
+        animation: acShimmerFlow 3.1s linear infinite;
+        box-shadow: var(--ac-near-shadow, 0 3px 14px rgba(118, 141, 113, 0.26));
       }
       .ac-pill.shimmer-reached {
-        background-image: linear-gradient(110deg, var(--cream-popover, #fbfcf9) 0%, #fdf4c6 26%, #fae384 44%, #fffef5 52%, #fae384 60%, #fdf4c6 78%, var(--cream-popover, #fbfcf9) 100%);
+        background-image: var(--ac-shimmer-reached-grad, linear-gradient(110deg, var(--cream-popover, #fbfcf9) 0%, var(--cream-accent-soft, rgba(118, 141, 113, 0.28)) 26%, var(--cream-accent-soft, rgba(118, 141, 113, 0.42)) 45%, #ffffff 52%, var(--cream-accent-soft, rgba(118, 141, 113, 0.42)) 59%, var(--cream-accent-soft, rgba(118, 141, 113, 0.28)) 76%, var(--cream-popover, #fbfcf9) 100%));
         background-size: 260% 100%;
-        color: #26302c;
-        animation: acShimmerFlow 2.1s linear infinite, acGlowPulse 2.1s ease-in-out infinite;
+        color: var(--ac-shimmer-fg, var(--cream-strong, #26302c));
+        animation: acShimmerFlow 2.2s linear infinite, acGlowPulse 2.2s ease-in-out infinite;
         font-weight: 600;
       }
       @keyframes acShimmerFlow {
@@ -1133,20 +1260,20 @@
         100% { background-position: -40% 50%; }
       }
       @keyframes acGlowPulse {
-        0%, 100% { box-shadow: 0 4px 16px rgba(240, 211, 102, 0.34), 0 0 0 0 rgba(240, 211, 102, 0.2); }
-        50% { box-shadow: 0 6px 22px rgba(240, 211, 102, 0.56), 0 0 14px 2px rgba(250, 226, 128, 0.34); }
+        0%, 100% { box-shadow: var(--ac-glow-a, 0 4px 15px rgba(118, 141, 113, 0.28), 0 0 0 0 rgba(118, 141, 113, 0.18)); }
+        50% { box-shadow: var(--ac-glow-b, 0 6px 22px rgba(118, 141, 113, 0.46), 0 0 13px 2px rgba(118, 141, 113, 0.26)); }
       }
       .ac-dot {
         width: 7px;
         height: 7px;
         border-radius: 50%;
-        background: var(--cream-accent, #528974);
+        background: var(--ac-tone, var(--cream-accent, #768D71));
         flex-shrink: 0;
       }
       .ac-dot.off { background: rgba(130, 138, 145, 0.55); }
-      .ac-dot.near { background: #e8c44e; }
+      .ac-dot.near { background: var(--ac-tone, var(--cream-accent, #768D71)); }
       .ac-dot.busy {
-        background: #e8c44e;
+        background: var(--ac-tone, var(--cream-accent, #768D71));
         animation: acPulse 1s ease-in-out infinite;
       }
       @keyframes acPulse {
@@ -1240,10 +1367,10 @@
       .ac-bar-fill {
         height: 100%;
         border-radius: 999px;
-        background: var(--cream-accent, #528974);
+        background: var(--ac-bar-grad, var(--cream-accent, #768D71));
         transition: width 0.25s ease;
       }
-      .ac-bar-fill.near { background: #e4bd46; }
+      .ac-bar-fill.near { background: var(--ac-bar-grad, var(--cream-accent, #768D71)); }
       .ac-chips {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1508,21 +1635,26 @@
     if (!pillEl || !dotEl || !pillTextEl) return;
     const cfg = resolveConfig(liveInfo.cid, liveInfo.maxCtx);
     const shimmer = computeShimmerState(liveInfo.used, cfg.threshold, liveInfo.pipelineStage);
+    const pct = computeWaterPercent(liveInfo.used, cfg.threshold);
 
     pillEl.classList.toggle('shimmer-near', shimmer === 'near');
     pillEl.classList.toggle('shimmer-reached', shimmer === 'reached');
 
     dotEl.style.display = 'none';
+    if (ringFgEl) {
+      ringFgEl.setAttribute('stroke-dashoffset', (RING_CIRC * (1 - pct / 100)).toFixed(2));
+    }
 
     const ratioLabel = `${formatK(liveInfo.used)}/${formatK(cfg.threshold)}`;
+    pillEl.title = `缓存水位（${ratioLabel} · ${pct}%），点击查看详情`;
     if (liveInfo.pipelineStage === 'countdown') {
-      pillTextEl.textContent = `自动处理 ${liveInfo.countdownRemain}s`;
+      pillTextEl.textContent = `自动 ${liveInfo.countdownRemain}s`;
     } else if (liveInfo.pipelineStage === 'saving') {
-      pillTextEl.textContent = '存档中…';
+      pillTextEl.textContent = '存档中';
     } else if (liveInfo.pipelineStage === 'compacting') {
-      pillTextEl.textContent = '大总结中…';
+      pillTextEl.textContent = '大总结中';
     } else {
-      pillTextEl.textContent = ratioLabel;
+      pillTextEl.textContent = '水位';
     }
 
     registerToQrDock();
@@ -1750,14 +1882,37 @@
     pillEl.type = 'button';
     dotEl = makeEl('span', 'ac-dot off');
     dotEl.style.display = 'none';
-    pillTextEl = makeEl('span', '', `0K/${formatK(DEFAULT_THRESHOLD)}`);
-    pillEl.append(dotEl, pillTextEl);
+    ringSvgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    ringSvgEl.setAttribute('class', 'ac-ring');
+    ringSvgEl.setAttribute('viewBox', '0 0 16 16');
+    ringSvgEl.setAttribute('aria-hidden', 'true');
+    ringBgEl = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    ringBgEl.setAttribute('cx', '8');
+    ringBgEl.setAttribute('cy', '8');
+    ringBgEl.setAttribute('r', String(RING_RADIUS));
+    ringBgEl.setAttribute('fill', 'none');
+    ringBgEl.setAttribute('stroke-width', '2.1');
+    ringFgEl = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    ringFgEl.setAttribute('cx', '8');
+    ringFgEl.setAttribute('cy', '8');
+    ringFgEl.setAttribute('r', String(RING_RADIUS));
+    ringFgEl.setAttribute('fill', 'none');
+    ringFgEl.setAttribute('stroke-width', '2.1');
+    ringFgEl.setAttribute('stroke-linecap', 'round');
+    ringFgEl.setAttribute('stroke-dasharray', RING_CIRC.toFixed(2));
+    ringFgEl.setAttribute('stroke-dashoffset', RING_CIRC.toFixed(2));
+    ringSvgEl.appendChild(ringBgEl);
+    ringSvgEl.appendChild(ringFgEl);
+    pillTextEl = makeEl('span', '', '水位');
+    pillEl.append(dotEl, ringSvgEl, pillTextEl);
 
     toastEl = makeEl('div', 'ac-toast');
 
     shadowRoot.append(panelEl, pillEl, toastEl);
     document.body.appendChild(hostEl);
 
+    syncThemeFromDomOrCache();
+    applyThemeVarsToHost();
     makePillDraggable(hostEl, pillEl);
     updatePillAndDock();
   }
@@ -1836,6 +1991,11 @@
       return;
     }
 
+    if (data.type === 'agy-cream-theme-sync') {
+      syncThemeFromPayload(data);
+      return;
+    }
+
     if (data.type === 'agy-qr-dock-status') {
       const nextActive = Boolean(data.active);
       if (qrDockActive !== nextActive) {
@@ -1877,10 +2037,13 @@
 
   if (IS_TOP) {
     mountUI();
+    requestCreamTheme();
     registerToQrDock();
     queryQrDockStatus();
     syncFabVisibility();
     [500, 1500, 3500].forEach((ms) => setTimeout(() => {
+      syncThemeFromDomOrCache();
+      requestCreamTheme();
       registerToQrDock();
       queryQrDockStatus();
       syncFabVisibility();
