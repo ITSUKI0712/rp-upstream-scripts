@@ -1,14 +1,15 @@
 // ==UserScript==
 // @name         Antigravity Word Rewrite (反重力正文净词硬替换)
 // @namespace    https://gist.github.com/Anyno001/e064d0d5bdc2fe11620940bc1f46d082
-// @version      1.3.2
-// @description  参考 Veridis-Rewrite 的反重力网页/手机端正文硬性替词与截图打码工具：Shadow DOM 样式隔离、unsafeWindow 跨帧联动 oat-cream 工具栏、双框可视化增改删与一键留空删除、本页替换明细透视、一键截图打码模式（黑条/模糊/马赛克/文字/按行高图片贴纸，叠加生效），外围胶囊精简仅显「净词」，无描边跟随皮肤配色
+// @version      1.3.3
+// @description  参考 Veridis-Rewrite 的反重力网页/手机端正文硬性替词与截图打码工具：Shadow DOM 样式隔离、unsafeWindow 跨帧联动 oat-cream 工具栏、双框可视化增改删与一键留空删除、本页替换明细透视、一键截图打码模式（黑条/模糊/马赛克/文字/按行高图片贴纸，叠加生效），外围胶囊精简仅显「净词」，跟随皮肤配色
 // @author       Antigravity Word Rewrite
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/agy-word-rewrite.user.js
 // @downloadURL  https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/agy-word-rewrite.user.js
 // @match        https://antigravity.google/*
 // @match        https://*.antigravity.google/*
 // @match        https://antigravity.google.com/*
+// @match        https://*.antigravity.google.com/*
 // @match        https://antigravity.static.usercontent.goog/*
 // @match        https://*.antigravity.static.usercontent.goog/*
 // @grant        GM_getValue
@@ -37,10 +38,34 @@
 
   const RESPONSE_SELECTORS = [
     '[data-testid="agent-response"]',
+    '[data-testid="agent-message-bubble"]',
+    '[data-testid="planner-response-text"]',
     '[data-markdown-root]',
+    '[data-markdown-scope]',
     '.prose',
     '[data-testid="user-message"]',
+    '[data-testid="user-message-bubble"]',
+    '[data-testid="user-message-content"]',
     '[data-testid="user-turn"]',
+    '[data-testid="live-user-turn"]',
+  ].join(', ');
+  const EXCLUDED_CONTAINERS_SEL = [
+    `#${HOST_ID}`,
+    '#agy-cream-switcher-host',
+    '#agy-cream-qr-dock',
+    '#story-platform-capsule-host',
+    '#agy-hb-shadow-host',
+    '#agy-ac-shadow-host',
+    '[data-testid="agent-input-box"]',
+    '[id="antigravity.agentSidePanelInputBox"]',
+    '[data-ag-rewrite-ignore]',
+    'aside',
+    'nav',
+    'header',
+    '[role="navigation"]',
+    '[role="banner"]',
+    '[role="menu"]',
+    '[role="listbox"]',
   ].join(', ');
   const CENSOR_STYLE_ID = 'agy-wr-censor-page-style';
   const CENSOR_HOST_CLASS = 'agy-wr-censor-host';
@@ -629,26 +654,48 @@
 
   function getNodeScope(textNode) {
     let cur = textNode.parentElement;
+    let matchedScope = null;
     while (cur) {
-      if (cur.id === HOST_ID || cur.id === 'agy-cream-switcher-host' || cur.id === 'agy-cream-qr-dock') return null;
+      if (
+        cur.id === HOST_ID ||
+        cur.id === 'agy-cream-switcher-host' ||
+        cur.id === 'agy-cream-qr-dock' ||
+        cur.id === 'story-platform-capsule-host' ||
+        cur.id === 'agy-hb-shadow-host' ||
+        cur.id === 'agy-ac-shadow-host' ||
+        cur.id === 'antigravity.agentSidePanelInputBox'
+      ) return null;
       if (SKIP_TAGS.has(cur.tagName)) return null;
+      if (cur.tagName === 'ASIDE' || cur.tagName === 'NAV' || cur.tagName === 'HEADER') return null;
       if (cur.getAttribute('contenteditable') === 'true') return null;
       if (cur.hasAttribute('data-ag-rewrite-ignore')) return null;
-      if (cur.getAttribute('data-testid') === 'agent-input-box') return null;
+      const role = cur.getAttribute('role');
+      if (role === 'navigation' || role === 'banner' || role === 'menu' || role === 'listbox') return null;
       const testId = cur.getAttribute('data-testid');
-      if (
-        testId === 'agent-response' ||
-        cur.hasAttribute('data-markdown-root') ||
-        cur.classList?.contains('prose')
-      ) {
-        return 'agent';
-      }
-      if (testId === 'user-message' || testId === 'user-turn') {
-        return 'user';
+      if (testId === 'agent-input-box' || testId === 'sidebar') return null;
+      if (!matchedScope) {
+        if (
+          testId === 'user-message' ||
+          testId === 'user-message-bubble' ||
+          testId === 'user-message-content' ||
+          testId === 'user-turn' ||
+          testId === 'live-user-turn'
+        ) {
+          matchedScope = 'user';
+        } else if (
+          testId === 'agent-response' ||
+          testId === 'agent-message-bubble' ||
+          testId === 'planner-response-text' ||
+          cur.hasAttribute('data-markdown-root') ||
+          cur.hasAttribute('data-markdown-scope') ||
+          cur.classList?.contains('prose')
+        ) {
+          matchedScope = 'agent';
+        }
       }
       cur = cur.parentElement;
     }
-    return null;
+    return matchedScope;
   }
 
   function processTextNode(textNode, hitBucket) {
@@ -751,7 +798,7 @@
     const containers = document.querySelectorAll(RESPONSE_SELECTORS);
     const seen = new Set();
     for (const el of containers) {
-      if (el.closest(`#${HOST_ID}, [data-testid="agent-input-box"]`)) continue;
+      if (el.closest(EXCLUDED_CONTAINERS_SEL)) continue;
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       let node;
       while ((node = walker.nextNode())) {
@@ -893,7 +940,9 @@
     );
   }
 
-  function registerToQrDock() {
+  let lastDockRegSig = '';
+
+  function registerToQrDock(force = false) {
     if (!IS_TOP) return;
     const count = getEnabledRuleCount();
     const censorCount = getEnabledCensorCount();
@@ -907,13 +956,17 @@
       : config.enabled
       ? `正文净词表（已启用 · ${count} 条规则 · 本页已替 ${hitCount} 处）`
       : `正文净词表（已停用 · ${count} 条规则）`;
+    const online = Boolean((config.enabled || censorOn) && !peekOriginal);
+    const sig = `${label}|${title}|${online ? 1 : 0}`;
+    if (!force && sig === lastDockRegSig) return;
+    lastDockRegSig = sig;
     const msg = {
       type: 'agy-qr-dock-register',
       id: 'word-rewrite',
       label,
       title,
       order: 42,
-      online: Boolean((config.enabled || censorOn) && !peekOriginal),
+      online,
       badge: 0,
       icon: '',
     };
@@ -2775,7 +2828,7 @@
         qrDockActive = nextActive;
         syncFabVisibility();
       }
-      if (nextActive) registerToQrDock();
+      if (nextActive) registerToQrDock(true);
       return;
     }
 
@@ -2804,18 +2857,18 @@
   if (IS_TOP) {
     mountUI();
 
-    registerToQrDock();
+    registerToQrDock(true);
     queryQrDockStatus();
     syncFabVisibility();
     [500, 1400, 3000, 6000].forEach((ms) => setTimeout(() => {
-      registerToQrDock();
+      registerToQrDock(true);
       queryQrDockStatus();
       syncFabVisibility();
     }, ms));
     setInterval(() => {
       syncFabVisibility();
       if (!qrDockActive) {
-        registerToQrDock();
+        registerToQrDock(true);
         queryQrDockStatus();
       }
     }, 6000);
@@ -2839,17 +2892,47 @@
 
   scanResponses();
 
+  const OBS_IGNORE_SEL = `#${HOST_ID}, #agy-cream-qr-dock, #agy-cream-switcher-host, #story-platform-capsule-host, #agy-hb-shadow-host, #agy-ac-shadow-host`;
   const observer = new MutationObserver((mutations) => {
     if (mutatingSelf) return;
     for (const m of mutations) {
-      if (m.target && (m.target.id === HOST_ID || m.target.closest?.(`#${HOST_ID}`))) continue;
+      const target = m.target && m.target.nodeType === 1 ? m.target : m.target?.parentElement;
+      if (target && target.closest?.(OBS_IGNORE_SEL)) continue;
       scheduleScan();
       break;
     }
   });
-  observer.observe(document.body, {
-    childList: true,
-    subtree: true,
-    characterData: true,
-  });
+  const obsRoot = document.body || document.documentElement;
+  if (obsRoot) {
+    observer.observe(obsRoot, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+  }
+
+  // SPA 路由切换与低频兜底重扫（适配单层页面切对话后异步渲染）
+  const scheduleRouteRescan = () => {
+    [120, 500, 1400].forEach((ms) => setTimeout(scheduleScan, ms));
+  };
+  try {
+    const hist = PAGE_WIN.history;
+    if (hist && !hist.__agyWrHooked) {
+      hist.__agyWrHooked = true;
+      ['pushState', 'replaceState'].forEach((fn) => {
+        const orig = hist[fn];
+        if (typeof orig === 'function') {
+          hist[fn] = function (...args) {
+            const ret = orig.apply(this, args);
+            scheduleRouteRescan();
+            return ret;
+          };
+        }
+      });
+    }
+  } catch {}
+  window.addEventListener('popstate', scheduleRouteRescan);
+  setInterval(() => {
+    if (!document.hidden && !mutatingSelf) scheduleScan();
+  }, 2500);
 })();
