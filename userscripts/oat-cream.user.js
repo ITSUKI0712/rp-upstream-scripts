@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Oat Cream Reader (燕麦鼠尾草阅读样式)
 // @namespace    https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60
-// @version      0.9.9.14
+// @version      0.9.9.15
 // @description  暮雨花窗 / 朝雾花窗 / 燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书黄页 / 暖暖奶茶 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑粉回响 / 草莓奶龙 / 山间晚雾 / 小林一茶十四套主题，支持花窗对称圆角雾玻璃阅读舱与上下柔和渐隐、纯 CSS 对称圆角通透导航列表、底层独立窗景微动、横竖屏高清底图缓存、暮雨/夜雨天色与自由透明度调节，兼容 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、全页字体切换、字号全局/仅对话切换、弹窗底色保护、台词高亮与 MCP 跑团面板联动
 // @author       Custom Cream UI
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
@@ -29,7 +29,7 @@
 
   const IS_TOP = window.top === window.self;
   const IS_MCP_APP_FRAME = /\.scf\.usercontent\.goog$/i.test(location.host || '');
-  const SCRIPT_VERSION = '0.9.9.14';
+  const SCRIPT_VERSION = '0.9.9.15';
   const QR_DOCK_ID = 'agy-cream-qr-dock';
   const FRAME_ID = IS_TOP ? 'top' : `sub_${Math.random().toString(36).slice(2, 7)}`;
   const PAGE_WIN = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
@@ -3432,6 +3432,41 @@
   let currentFlowerChatScrollEl = null;
   let flowerLayoutTimer = null;
   let flowerLayoutObserver = null;
+  let flowerGuardTimer = null;
+  let flowerBootTimers = [];
+  let flowerBodyWaitObserver = null;
+
+  function keepStyleElAtHeadEnd() {
+    if (IS_MCP_APP_FRAME || !prefs.enabled) return;
+    const head = document.head || document.documentElement;
+    if (!head) return;
+    const el = document.getElementById(STYLE_ID);
+    if (el && head.lastElementChild !== el) {
+      head.appendChild(el);
+    }
+  }
+
+  function clearFlowerBootTimers() {
+    if (!flowerBootTimers.length) return;
+    for (let i = 0; i < flowerBootTimers.length; i++) {
+      clearTimeout(flowerBootTimers[i]);
+    }
+    flowerBootTimers = [];
+  }
+
+  function stopFlowerBodyWaitObserver() {
+    if (flowerBodyWaitObserver) {
+      try { flowerBodyWaitObserver.disconnect(); } catch { /* ignore */ }
+      flowerBodyWaitObserver = null;
+    }
+  }
+
+  function stopFlowerGuardTimer() {
+    if (flowerGuardTimer) {
+      clearInterval(flowerGuardTimer);
+      flowerGuardTimer = null;
+    }
+  }
 
   function isFlowerScrollableY(el) {
     if (!el || el.nodeType !== 1 || el === document.body || el === document.documentElement) return false;
@@ -3441,7 +3476,7 @@
     const oy = cs.overflowY || '';
     if (oy !== 'auto' && oy !== 'scroll' && oy !== 'overlay') return false;
     const rect = el.getBoundingClientRect();
-    return rect.width >= 160 && rect.height >= 120;
+    return rect.width >= 160 && rect.height >= 100;
   }
 
   function isFlowerExcludedEl(el) {
@@ -3476,6 +3511,9 @@
       try { flowerLayoutObserver.disconnect(); } catch { /* ignore */ }
       flowerLayoutObserver = null;
     }
+    stopFlowerGuardTimer();
+    clearFlowerBootTimers();
+    stopFlowerBodyWaitObserver();
   }
 
   function syncFlowerLayoutMarks() {
@@ -3530,7 +3568,7 @@
     }
   }
 
-  function scheduleFlowerLayoutSync(delay = 450) {
+  function scheduleFlowerLayoutSync(delay = 120) {
     if (IS_MCP_APP_FRAME) return;
     if (isCurrentFlowerChatValid()) return;
     if (flowerLayoutTimer) clearTimeout(flowerLayoutTimer);
@@ -3548,12 +3586,75 @@
       if (isCurrentFlowerChatValid()) return;
       for (let i = 0; i < mutations.length; i++) {
         if (mutations[i].type === 'childList' && (mutations[i].addedNodes.length || mutations[i].removedNodes.length)) {
-          scheduleFlowerLayoutSync(450);
+          scheduleFlowerLayoutSync(120);
           return;
         }
       }
     });
     flowerLayoutObserver.observe(document.body, { childList: true, subtree: true });
+  }
+
+  function startFlowerGuardTimer() {
+    if (IS_MCP_APP_FRAME || flowerGuardTimer) return;
+    const t = THEMES[prefs.theme] || THEMES.sage;
+    if (!prefs.enabled || !isFlowerTheme(t)) return;
+    flowerGuardTimer = setInterval(() => {
+      if (document.hidden) return;
+      const curTheme = THEMES[prefs.theme] || THEMES.sage;
+      if (!prefs.enabled || !isFlowerTheme(curTheme)) {
+        stopFlowerLayoutObserver();
+        clearFlowerLayoutMarks();
+        return;
+      }
+      if (isCurrentFlowerChatValid()) return;
+      keepStyleElAtHeadEnd();
+      syncFlowerLayoutMarks();
+    }, 700);
+  }
+
+  function watchFlowerBodyReady() {
+    if (IS_MCP_APP_FRAME || document.body || flowerBodyWaitObserver || !document.documentElement) return;
+    const t = THEMES[prefs.theme] || THEMES.sage;
+    if (!prefs.enabled || !isFlowerTheme(t)) return;
+    flowerBodyWaitObserver = new MutationObserver(() => {
+      if (!document.body) return;
+      stopFlowerBodyWaitObserver();
+      ensureFlowerBooted();
+    });
+    flowerBodyWaitObserver.observe(document.documentElement, { childList: true });
+  }
+
+  function ensureFlowerBooted() {
+    if (IS_MCP_APP_FRAME) return;
+    const t = THEMES[prefs.theme] || THEMES.sage;
+    if (!prefs.enabled || !isFlowerTheme(t)) return;
+    if (!document.body) {
+      watchFlowerBodyReady();
+      return;
+    }
+    stopFlowerBodyWaitObserver();
+    keepStyleElAtHeadEnd();
+    renderBgLayer();
+    renderFlowerFxLayer();
+    syncFlowerLayoutMarks();
+    startFlowerLayoutObserver();
+    startFlowerGuardTimer();
+
+    clearFlowerBootTimers();
+    const delays = [120, 450, 1100];
+    for (let i = 0; i < delays.length; i++) {
+      const tid = setTimeout(() => {
+        if (!prefs.enabled || !isFlowerTheme(prefs.theme)) return;
+        if (isCurrentFlowerChatValid()) return;
+        keepStyleElAtHeadEnd();
+        renderBgLayer();
+        renderFlowerFxLayer();
+        syncFlowerLayoutMarks();
+        startFlowerLayoutObserver();
+        startFlowerGuardTimer();
+      }, delays[i]);
+      flowerBootTimers.push(tid);
+    }
   }
 
   function ensureMeta() {
@@ -5676,17 +5777,18 @@
         ensureFlowerBgCached(prefs.theme, fState.orient);
       }
     }
-    renderBgLayer();
-    renderFlowerFxLayer();
     if (!IS_MCP_APP_FRAME) {
       if (prefs.enabled && isFlowerTheme(prefs.theme)) {
-        syncFlowerLayoutMarks();
-        startFlowerLayoutObserver();
-        scheduleFlowerLayoutSync(450);
+        ensureFlowerBooted();
       } else {
+        renderBgLayer();
+        renderFlowerFxLayer();
         stopFlowerLayoutObserver();
         clearFlowerLayoutMarks();
       }
+    } else {
+      renderBgLayer();
+      renderFlowerFxLayer();
     }
     broadcastThemeToSubframes();
     if (!IS_MCP_APP_FRAME) {
@@ -7490,6 +7592,10 @@
       setTimeout(pushThemeIntoCurrentMcpFrame, 600);
       return;
     }
+    keepStyleElAtHeadEnd();
+    if (prefs.enabled && isFlowerTheme(prefs.theme)) {
+      ensureFlowerBooted();
+    }
     startDialogueObserver();
     startSmsBubbleObserver();
     startIframeThemeObserver();
@@ -7696,33 +7802,51 @@
   }
 
   applyTheme();
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', keepStyleOnTop, { once: true });
-  } else {
+  const onDomReady = () => {
     keepStyleOnTop();
+    if (!IS_MCP_APP_FRAME && prefs.enabled && isFlowerTheme(prefs.theme)) {
+      ensureFlowerBooted();
+    }
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', onDomReady, { once: true });
+  } else {
+    onDomReady();
   }
-  window.addEventListener('load', () => {
+  let windowLoadedRan = false;
+  const onWindowLoaded = () => {
+    if (windowLoadedRan) return;
+    windowLoadedRan = true;
     applyTheme();
     if (IS_MCP_APP_FRAME) {
       setTimeout(pushThemeIntoCurrentMcpFrame, 200);
       return;
     }
+    keepStyleElAtHeadEnd();
     startDialogueObserver();
     startSmsBubbleObserver();
     startIframeThemeObserver();
     startQrDockObserver();
+    if (prefs.enabled && isFlowerTheme(prefs.theme)) {
+      ensureFlowerBooted();
+    }
     setTimeout(() => {
+      keepStyleElAtHeadEnd();
       renderBgLayer();
       renderFlowerFxLayer();
       if (prefs.enabled && isFlowerTheme(prefs.theme)) {
-        syncFlowerLayoutMarks();
-        startFlowerLayoutObserver();
+        ensureFlowerBooted();
       }
       startIframeThemeObserver();
       if (!IS_TOP) refreshDialogueHighlights();
       if (IS_TOP) renderSwitcherUI();
     }, 800);
-  }, { once: true });
+  };
+  if (document.readyState === 'complete') {
+    onWindowLoaded();
+  } else {
+    window.addEventListener('load', onWindowLoaded, { once: true });
+  }
 
   // 监听窗口横竖屏切换，花窗内置底图模式下平滑切换横竖屏高清底图（防抖 200ms）
   if (!IS_MCP_APP_FRAME) {
@@ -7732,7 +7856,7 @@
       flowerOrientTimer = setTimeout(() => {
         flowerOrientTimer = null;
         if (!prefs.enabled || !isFlowerTheme(prefs.theme)) return;
-        scheduleFlowerLayoutSync(450);
+        scheduleFlowerLayoutSync(120);
         const nextOri = getFlowerOrient();
         if (nextOri === lastFlowerOrient) return;
         lastFlowerOrient = nextOri;
