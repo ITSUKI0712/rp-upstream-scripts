@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Oat Cream Reader (燕麦鼠尾草阅读样式)
 // @namespace    https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60
-// @version      0.9.9.11
-// @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 暖暖奶茶 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑粉回响 / 草莓奶龙 / 山间晚雾 / 小林一茶十二套主题，支持 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、全页字体切换（内置寒蝉全圆体与整段粘贴自定义字体）、字号全局/仅对话切换、弹窗底色保护、装扮贴图自由透明度、台词高亮与 MCP 跑团面板联动
+// @version      0.9.9.12
+// @description  暮雨花窗 / 朝雾花窗 / 燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书黄页 / 暖暖奶茶 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑粉回响 / 草莓奶龙 / 山间晚雾 / 小林一茶十四套主题，支持花窗对称圆角雾玻璃与横竖屏高清底图缓存、暮雨/夜雨天色、窗景微动与自由透明度调节，兼容 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、全页字体切换、字号全局/仅对话切换、弹窗底色保护、台词高亮与 MCP 跑团面板联动
 // @author       Custom Cream UI
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
 // @downloadURL  https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
@@ -20,6 +20,7 @@
 // @grant        GM_xmlhttpRequest
 // @grant        unsafeWindow
 // @connect      youshop.mutoyo.top
+// @connect      raw.githubusercontent.com
 // @run-at       document-start
 // ==/UserScript==
 
@@ -28,7 +29,7 @@
 
   const IS_TOP = window.top === window.self;
   const IS_MCP_APP_FRAME = /\.scf\.usercontent\.goog$/i.test(location.host || '');
-  const SCRIPT_VERSION = '0.9.9.10';
+  const SCRIPT_VERSION = '0.9.9.12';
   const QR_DOCK_ID = 'agy-cream-qr-dock';
   const FRAME_ID = IS_TOP ? 'top' : `sub_${Math.random().toString(36).slice(2, 7)}`;
   const PAGE_WIN = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
@@ -40,10 +41,41 @@
   const HEADER_IMAGE_KEY = 'agy_cream_custom_header_v1';
   const PAPERBOOK_BG_KEY = 'agy_cream_paperbook_bg_v1';
   const PAPERBOOK_BG_URL = 'https://youshop.mutoyo.top/autoupload/mbc8m/20261129/ncIe/1086X1930/retouch_2026112918593093.jpg';
+  const FLOWER_BG_CACHE_PREFIX = 'agy_cream_flower_bg_v1_';
+  const FLOWER_ASSETS = {
+    duskRain: {
+      desktop: 'https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/assets/dusk-rain-desktop.jpg',
+      mobile: 'https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/assets/dusk-rain-mobile.jpg'
+    },
+    morningMist: {
+      desktop: 'https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/assets/morning-mist-desktop.jpg',
+      mobile: 'https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/assets/morning-mist-mobile.jpg'
+    }
+  };
+  const FLOWER_DEFAULTS = {
+    duskRain: {
+      bgSource: 'builtin',
+      skyTone: 'dusk',
+      cardOpacity: 0.62,
+      sidebarOpacity: 0.25,
+      composerOpacity: 0.30,
+      glassBlur: 14,
+      fxEnabled: true
+    },
+    morningMist: {
+      bgSource: 'builtin',
+      cardOpacity: 0.72,
+      sidebarOpacity: 0.25,
+      composerOpacity: 0.30,
+      glassBlur: 14,
+      fxEnabled: true
+    }
+  };
   const STYLE_ID = 'agy-cream-sage-style';
   const FONT_LINK_ID = 'agy-cream-custom-font-link';
   const UI_HOST_ID = 'agy-cream-switcher-host';
   const BG_LAYER_ID = 'agy-cream-bg-layer';
+  const FLOWER_FX_ID = 'agy-cream-flower-fx';
   const SYSTEM_FONT_STACK = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Segoe UI", system-ui, -apple-system, sans-serif';
   const FONT_PRESETS = {
     chillround: {
@@ -54,9 +86,93 @@
   };
 
   // =========================================================
-  // 主题色板仓库（十二套主题）
+  // 主题色板仓库（十四套主题，花窗双主题置顶）
   // =========================================================
   const THEMES = {
+    duskRain: {
+      id: 'duskRain',
+      name: '暮雨花窗',
+      iconType: 'duskRain',
+      mode: 'dark',
+      skinStyle: 'flower-window',
+      swatch: '#1C2432',
+      dot: '#A8C2E0',
+      canvas: '#18202C',
+      canvasRgb: '24, 32, 44',
+      sidebar: '#131A24',
+      sidebarRgb: '19, 26, 36',
+      popover: '#222D3D',
+      preBg: '#1B2533',
+      oat: '#202B3B',
+      oatDeep: '#29364A',
+      inputMatte: 'rgba(31, 42, 58, 0.80)',
+      inputMatteFocus: 'rgba(38, 51, 70, 0.92)',
+      codeBg: 'rgba(166, 194, 226, 0.14)',
+      text: '#DCE6F2',
+      strong: '#F2F6FC',
+      textSub: '#AEBFD6',
+      textMuted: '#94AAC4',
+      accent: '#9EC0E6',
+      accentText: '#131A24',
+      accentSoft: 'rgba(158, 192, 230, 0.19)',
+      sidebarSec: 'rgba(158, 192, 230, 0.11)',
+      sidebarMuted: 'rgba(158, 192, 230, 0.065)',
+      hairline: 'rgba(158, 192, 230, 0.12)',
+      hairlineStrong: 'rgba(158, 192, 230, 0.24)',
+      scrim: 'rgba(6, 10, 18, 0.56)',
+      grainOpacity: '0.020',
+      panelBg: 'rgba(28, 37, 50, 0.94)',
+      panelShadow: '0 14px 34px rgba(4, 8, 16, 0.48)',
+      dialogue: '#B5D1F0',
+      dialogueQuote: 'rgba(181, 209, 240, 0.60)',
+      dialogueAlt: '#E6C2CD',
+      dialogueAltQuote: 'rgba(230, 194, 205, 0.56)',
+      stripes: false,
+      lace: false,
+      trpgDecor: ''
+    },
+    morningMist: {
+      id: 'morningMist',
+      name: '朝雾花窗',
+      iconType: 'morningMist',
+      mode: 'light',
+      skinStyle: 'flower-window',
+      swatch: '#EDF2F7',
+      dot: '#6B89AA',
+      canvas: '#F4F7FA',
+      canvasRgb: '244, 247, 250',
+      sidebar: '#E9EFF5',
+      sidebarRgb: '233, 239, 245',
+      popover: '#FAFCFE',
+      preBg: '#EBF0F6',
+      oat: '#E7EEF5',
+      oatDeep: '#DCE6F0',
+      inputMatte: 'rgba(236, 242, 248, 0.80)',
+      inputMatteFocus: 'rgba(250, 252, 255, 0.94)',
+      codeBg: 'rgba(93, 121, 152, 0.105)',
+      text: '#334152',
+      strong: '#1F2B3A',
+      textSub: '#6E7F93',
+      textMuted: '#98A8B9',
+      accent: '#6B89AA',
+      accentText: '#FFFFFF',
+      accentSoft: 'rgba(107, 137, 170, 0.17)',
+      sidebarSec: 'rgba(107, 137, 170, 0.10)',
+      sidebarMuted: 'rgba(107, 137, 170, 0.06)',
+      hairline: 'rgba(107, 137, 170, 0.14)',
+      hairlineStrong: 'rgba(107, 137, 170, 0.26)',
+      scrim: 'rgba(31, 43, 58, 0.24)',
+      grainOpacity: '0.017',
+      panelBg: 'rgba(248, 251, 254, 0.94)',
+      panelShadow: '0 12px 30px rgba(45, 64, 88, 0.11)',
+      dialogue: '#4D7298',
+      dialogueQuote: 'rgba(77, 114, 152, 0.56)',
+      dialogueAlt: '#7C7294',
+      dialogueAltQuote: 'rgba(124, 114, 148, 0.54)',
+      stripes: false,
+      lace: false,
+      trpgDecor: ''
+    },
     sage: {
       id: 'sage',
       name: '燕麦鼠尾草',
@@ -550,7 +666,7 @@
 
   const DEFAULT_PREFS = {
     enabled: true,
-    theme: 'sage',              // 十二套主题 ID
+    theme: 'sage',              // 十四套主题 ID
     smsBubble: false,           // IGS 短信气泡皮肤（复用当前已有配色，一段话一个气泡自动逐条弹出）
     smsSfx: 'cute',             // 'cute' | 'water' | 'soft' | 'chime' | 'tap' | 'off'
     smsSpeed: 'medium',         // 'fast' | 'medium' | 'slow'
@@ -576,8 +692,50 @@
     veilLevel: 'mid',           // 兼容旧配置档位：'clear' (0.60) | 'mid' (0.78) | 'soft' (0.89)
     veilOpacity: 0.30,          // 背景贴图遮罩浓度 0 ~ 0.95
     headerVeilOpacity: 0.38,    // 顶栏贴图遮罩浓度 0 ~ 0.90
-    sidebarOpacity: 0.74        // 背景贴图模式下侧栏不透明度 0 ~ 1
+    sidebarOpacity: 0.74,       // 背景贴图模式下侧栏不透明度 0 ~ 1
+    flower: {
+      duskRain: { ...FLOWER_DEFAULTS.duskRain },
+      morningMist: { ...FLOWER_DEFAULTS.morningMist }
+    }
   };
+
+  function isFlowerTheme(themeOrId) {
+    const t = typeof themeOrId === 'string' ? THEMES[themeOrId] : themeOrId;
+    return Boolean(t && t.skinStyle === 'flower-window');
+  }
+
+  function cloneDefaultFlowerPrefs() {
+    return {
+      duskRain: { ...FLOWER_DEFAULTS.duskRain },
+      morningMist: { ...FLOWER_DEFAULTS.morningMist }
+    };
+  }
+
+  function normalizeFlowerEntry(themeId, raw) {
+    const def = FLOWER_DEFAULTS[themeId] || FLOWER_DEFAULTS.morningMist;
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const bgSource = (src.bgSource === 'builtin' || src.bgSource === 'custom' || src.bgSource === 'pure')
+      ? src.bgSource
+      : def.bgSource;
+    const entry = {
+      bgSource,
+      cardOpacity: Math.round(clampNum(Number(src.cardOpacity), 0, 1, def.cardOpacity) * 100) / 100,
+      sidebarOpacity: Math.round(clampNum(Number(src.sidebarOpacity), 0, 1, def.sidebarOpacity) * 100) / 100,
+      composerOpacity: Math.round(clampNum(Number(src.composerOpacity), 0, 1, def.composerOpacity) * 100) / 100,
+      glassBlur: Math.round(clampNum(Number(src.glassBlur), 0, 30, def.glassBlur)),
+      fxEnabled: typeof src.fxEnabled === 'boolean' ? src.fxEnabled : def.fxEnabled
+    };
+    if (themeId === 'duskRain') {
+      entry.skyTone = src.skyTone === 'night' ? 'night' : 'dusk';
+    }
+    return entry;
+  }
+
+  function getFlowerCfg(p, themeId) {
+    const id = themeId || (p && p.theme) || 'duskRain';
+    const box = p && p.flower && typeof p.flower === 'object' ? p.flower : {};
+    return normalizeFlowerEntry(id, box[id]);
+  }
 
   const VEIL_MAP = {
     clear: 0.60,
@@ -762,10 +920,27 @@
       if (typeof merged.fontWeight !== 'number' || !Number.isFinite(merged.fontWeight) || merged.fontWeight < 100 || merged.fontWeight > 900) merged.fontWeight = DEFAULT_PREFS.fontWeight;
       if (typeof merged.lineHeight !== 'number' || !Number.isFinite(merged.lineHeight)) merged.lineHeight = DEFAULT_PREFS.lineHeight;
       if (typeof merged.paragraphGap !== 'number' || !Number.isFinite(merged.paragraphGap)) merged.paragraphGap = DEFAULT_PREFS.paragraphGap;
+      const flowerRaw = parsed && parsed.flower && typeof parsed.flower === 'object' ? parsed.flower : {};
+      merged.flower = {
+        duskRain: normalizeFlowerEntry('duskRain', flowerRaw.duskRain),
+        morningMist: normalizeFlowerEntry('morningMist', flowerRaw.morningMist)
+      };
       return merged;
     } catch {
-      return { ...DEFAULT_PREFS };
+      return { ...DEFAULT_PREFS, flower: cloneDefaultFlowerPrefs() };
     }
+  }
+
+  function flowerEntryEqual(a, b) {
+    if (a === b) return true;
+    if (!a || !b) return false;
+    return a.bgSource === b.bgSource
+      && a.skyTone === b.skyTone
+      && a.cardOpacity === b.cardOpacity
+      && a.sidebarOpacity === b.sidebarOpacity
+      && a.composerOpacity === b.composerOpacity
+      && a.glassBlur === b.glassBlur
+      && a.fxEnabled === b.fxEnabled;
   }
 
   function prefsEqual(a, b) {
@@ -776,7 +951,10 @@
       const k = keys[i];
       const av = a[k];
       const bv = b[k];
-      if (Array.isArray(av) || Array.isArray(bv)) {
+      if (k === 'flower') {
+        if (!av || !bv) return false;
+        if (!flowerEntryEqual(av.duskRain, bv.duskRain) || !flowerEntryEqual(av.morningMist, bv.morningMist)) return false;
+      } else if (Array.isArray(av) || Array.isArray(bv)) {
         if (!Array.isArray(av) || !Array.isArray(bv) || av.length !== bv.length) return false;
         for (let j = 0; j < av.length; j++) {
           if (av[j] !== bv[j]) return false;
@@ -795,7 +973,7 @@
 
   function loadPrefs() {
     const saved = gmGet(STORAGE_KEY, null);
-    if (!saved) return { ...DEFAULT_PREFS };
+    if (!saved) return { ...DEFAULT_PREFS, flower: cloneDefaultFlowerPrefs() };
     return normalizePrefs(saved);
   }
 
@@ -808,8 +986,98 @@
   let customHeader = gmGet(HEADER_IMAGE_KEY, '') || '';
   let paperbookBg = gmGet(PAPERBOOK_BG_KEY, '') || '';
   let paperbookBgFetching = false;
+  const flowerBgCache = {};
+  const flowerBgFetching = {};
+  let lastFlowerOrient = '';
   let lastAppliedSyncTs = 0;
   let lastForwardedSyncTs = 0;
+
+  function getFlowerOrient() {
+    const w = window.innerWidth || document.documentElement.clientWidth || 1280;
+    const h = window.innerHeight || document.documentElement.clientHeight || 800;
+    return (w > 768 && w >= h) ? 'desktop' : 'mobile';
+  }
+
+  function getFlowerBgCacheKey(themeId, orient) {
+    return `${themeId}_${orient}`;
+  }
+
+  function getFlowerBgDataUrl(themeId, orient) {
+    if (!FLOWER_ASSETS[themeId]) return '';
+    const ori = orient || getFlowerOrient();
+    const key = getFlowerBgCacheKey(themeId, ori);
+    if (flowerBgCache[key]) return flowerBgCache[key];
+    const stored = gmGet(FLOWER_BG_CACHE_PREFIX + key, '') || '';
+    if (stored) flowerBgCache[key] = stored;
+    return stored;
+  }
+
+  function getCurrentFlowerBgDataUrl() {
+    if (!isFlowerTheme(prefs.theme)) return '';
+    return getFlowerBgDataUrl(prefs.theme, getFlowerOrient());
+  }
+
+  // 花窗高清底图拉取并本地 DataURL 缓存（绕过网页端 CSP img-src，离线秒开并按横竖屏分存）
+  function ensureFlowerBgCached(themeId, orient) {
+    const assetSet = FLOWER_ASSETS[themeId];
+    if (!assetSet) return;
+    const ori = orient || getFlowerOrient();
+    const url = assetSet[ori];
+    if (!url) return;
+    const key = getFlowerBgCacheKey(themeId, ori);
+    if (getFlowerBgDataUrl(themeId, ori) || flowerBgFetching[key]) return;
+    if (typeof GM_xmlhttpRequest !== 'function') return;
+    flowerBgFetching[key] = true;
+    const commitDataUrl = (dataUrl) => {
+      if (!dataUrl || !dataUrl.startsWith('data:image/')) return;
+      flowerBgCache[key] = dataUrl;
+      gmSet(FLOWER_BG_CACHE_PREFIX + key, dataUrl);
+      if (prefs.enabled && prefs.theme === themeId && getFlowerOrient() === ori) {
+        applyTheme({ preservePanel: true });
+      }
+    };
+    try {
+      GM_xmlhttpRequest({
+        method: 'GET',
+        url,
+        responseType: 'blob',
+        onload: (res) => {
+          flowerBgFetching[key] = false;
+          if (!res || res.status < 200 || res.status >= 300 || !res.response) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const rawUrl = String(reader.result || '');
+            if (!rawUrl.startsWith('data:image/')) return;
+            const img = new Image();
+            img.onload = () => {
+              try {
+                const maxEdge = ori === 'desktop' ? 1600 : 1280;
+                const longest = Math.max(img.width || 0, img.height || 0);
+                const scale = longest > maxEdge ? maxEdge / longest : 1;
+                const w = Math.max(1, Math.round(img.width * scale));
+                const h = Math.max(1, Math.round(img.height * scale));
+                const c = document.createElement('canvas');
+                c.width = w;
+                c.height = h;
+                c.getContext('2d').drawImage(img, 0, 0, w, h);
+                const compressed = c.toDataURL('image/jpeg', 0.86);
+                commitDataUrl(compressed);
+              } catch {
+                commitDataUrl(rawUrl);
+              }
+            };
+            img.onerror = () => commitDataUrl(rawUrl);
+            img.src = rawUrl;
+          };
+          reader.readAsDataURL(res.response);
+        },
+        onerror: () => { flowerBgFetching[key] = false; },
+        ontimeout: () => { flowerBgFetching[key] = false; }
+      });
+    } catch {
+      flowerBgFetching[key] = false;
+    }
+  }
 
   function syncPrefsFromStorage() {
     let changed = false;
@@ -832,6 +1100,15 @@
     if (nextPb !== paperbookBg) {
       paperbookBg = nextPb;
       if (prefs.theme === 'paperbook') changed = true;
+    }
+    if (isFlowerTheme(prefs.theme)) {
+      const ori = getFlowerOrient();
+      const key = getFlowerBgCacheKey(prefs.theme, ori);
+      const nextFl = gmGet(FLOWER_BG_CACHE_PREFIX + key, '') || '';
+      if (nextFl !== (flowerBgCache[key] || '')) {
+        flowerBgCache[key] = nextFl;
+        changed = true;
+      }
     }
     return changed;
   }
@@ -948,14 +1225,821 @@
     };
   }
 
+  // 花窗书签水印 & 分割饰 SVG DataURL（纯矢量，零外链）
+  const FLOWER_QUOTE_WATERMARK = {
+    morningMist: `url("data:image/svg+xml,${encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 26 26" fill="none" stroke="#6B89AA" stroke-opacity="0.22" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">` +
+      `<circle cx="13" cy="12" r="2.1"/>` +
+      `<path d="M13 4.5c2 2.2 2 4.3 0 5.4-2-1.1-2-3.2 0-5.4Z"/>` +
+      `<path d="M20.2 12c-2.2 2-4.3 2-5.4 0 1.1-2 3.2-2 5.4 0Z"/>` +
+      `<path d="M13 19.5c-2-2.2-2-4.3 0-5.4 2 1.1 2 3.2 0 5.4Z"/>` +
+      `<path d="M5.8 12c2.2-2 4.3-2 5.4 0-1.1 2-3.2 2-5.4 0Z"/>` +
+      `<path d="M20.6 17.4c1 1.4 1.8 2.3 1.8 3.3a1.8 1.8 0 1 1-3.6 0c0-1 .8-1.9 1.8-3.3Z"/>` +
+      `</svg>`
+    )}")`,
+    duskRain: `url("data:image/svg+xml,${encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 26 26" fill="none" stroke="#9EC0E6" stroke-opacity="0.24" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">` +
+      `<path d="M16.5 4.2c3.2.8 4.6 3.5 3.1 6-1.6 2.5-5 3.1-7.2 1.1-1.3-1.6-.4-5.2 4.1-7.1Z"/>` +
+      `<path d="M8.5 12.2l-2 4.5M12.2 16.5l-1.8 4.2M19.5 15.8l-1.6 3.6"/>` +
+      `</svg>`
+    )}")`
+  };
+
+  const FLOWER_HR_ICON = {
+    morningMist: `url("data:image/svg+xml,${encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="46" height="14" viewBox="0 0 46 14" fill="none" stroke="#6B89AA" stroke-opacity="0.65" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">` +
+      `<circle cx="9" cy="7" r="1.2" fill="#6B89AA" fill-opacity="0.48" stroke="none"/>` +
+      `<path d="M23 2.4c1.6 1.5 2.4 3 2.4 4.6s-.8 3.1-2.4 4.6c-1.6-1.5-2.4-3-2.4-4.6s.8-3.1 2.4-4.6Z"/>` +
+      `<path d="M18.4 7c1.5-1.1 3-1.4 4.6-1.4s3.1.3 4.6 1.4c-1.5 1.1-3 1.4-4.6 1.4s-3.1-.3-4.6-1.4Z" opacity="0.65"/>` +
+      `<circle cx="37" cy="7" r="1.2" fill="#6B89AA" fill-opacity="0.48" stroke="none"/>` +
+      `</svg>`
+    )}")`,
+    duskRain: `url("data:image/svg+xml,${encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="46" height="14" viewBox="0 0 46 14" fill="none" stroke="#9EC0E6" stroke-opacity="0.68" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">` +
+      `<circle cx="9" cy="7" r="1.2" fill="#E6C2CD" fill-opacity="0.54" stroke="none"/>` +
+      `<path d="M23 2.4c1.6 1.5 2.4 3 2.4 4.6s-.8 3.1-2.4 4.6c-1.6-1.5-2.4-3-2.4-4.6s.8-3.1 2.4-4.6Z"/>` +
+      `<path d="M18.4 7c1.5-1.1 3-1.4 4.6-1.4s3.1.3 4.6 1.4c-1.5 1.1-3 1.4-4.6 1.4s-3.1-.3-4.6-1.4Z" opacity="0.65"/>` +
+      `<circle cx="37" cy="7" r="1.2" fill="#E6C2CD" fill-opacity="0.54" stroke="none"/>` +
+      `</svg>`
+    )}")`
+  };
+
+  function buildFlowerFxNodes(container, themeId, isPureMode) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const mkSvgEl = (tag, attrs, children) => {
+      const n = document.createElementNS(NS, tag);
+      if (attrs) {
+        for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+      }
+      if (children) {
+        for (const c of children) if (c) n.appendChild(c);
+      }
+      return n;
+    };
+    const mkDiv = (cls, styleText) => {
+      const d = document.createElement('div');
+      d.className = cls;
+      if (styleText) d.style.cssText = styleText;
+      return d;
+    };
+    const mkSpan = (cls, styleText, child) => {
+      const s = document.createElement('span');
+      s.className = cls;
+      if (styleText) s.style.cssText = styleText;
+      if (child) s.appendChild(child);
+      return s;
+    };
+
+    const frag = document.createDocumentFragment();
+    frag.appendChild(mkDiv('agy-fw-eave-mist'));
+
+    if (themeId === 'duskRain') {
+      if (isPureMode) frag.appendChild(mkDiv('agy-fw-pure-glow is-dusk'));
+      const stars = [
+        { l: 3.2, t: 58, sz: 7, bg: '#FFF5E2', gl: 'rgba(255, 226, 178, 0.72)', d: 4.2, dl: -0.6 },
+        { l: 7.4, t: 74, sz: 9, bg: '#FCE0BA', gl: 'rgba(252, 210, 152, 0.68)', d: 5.4, dl: -2.1 },
+        { l: 11.8, t: 64, sz: 5, bg: '#E0F0FF', gl: 'rgba(182, 216, 252, 0.72)', d: 3.8, dl: -1.4 },
+        { l: 15.4, t: 84, sz: 10, bg: '#FFE8CA', gl: 'rgba(255, 214, 162, 0.66)', d: 6.1, dl: -3.5 },
+        { l: 19.6, t: 72, sz: 6, bg: '#FAD9E6', gl: 'rgba(246, 196, 216, 0.68)', d: 4.6, dl: -2.8 },
+        { l: 24.0, t: 89, sz: 8, bg: '#FFF6E8', gl: 'rgba(255, 228, 186, 0.66)', d: 5.8, dl: -0.9 },
+        { l: 5.0, t: 91, sz: 6, bg: '#D8ECFF', gl: 'rgba(176, 212, 252, 0.70)', d: 4.9, dl: -3.2 },
+        { l: 13.5, t: 52, sz: 5, bg: '#FFF3DF', gl: 'rgba(255, 222, 176, 0.68)', d: 3.6, dl: -1.9 },
+        { l: 76.4, t: 88, sz: 8, bg: '#FFF3DC', gl: 'rgba(255, 220, 168, 0.68)', d: 5.2, dl: -1.3 },
+        { l: 81.2, t: 70, sz: 6, bg: '#F8D8E6', gl: 'rgba(246, 194, 216, 0.70)', d: 4.1, dl: -2.6 },
+        { l: 84.8, t: 82, sz: 10, bg: '#FDE4BF', gl: 'rgba(252, 212, 156, 0.68)', d: 6.4, dl: -4.1 },
+        { l: 88.6, t: 59, sz: 5, bg: '#DEF0FF', gl: 'rgba(182, 218, 255, 0.74)', d: 3.7, dl: -0.5 },
+        { l: 91.5, t: 76, sz: 8, bg: '#FFF6E6', gl: 'rgba(255, 226, 182, 0.70)', d: 5.0, dl: -3.1 },
+        { l: 94.8, t: 66, sz: 6, bg: '#FCE1EC', gl: 'rgba(248, 202, 222, 0.68)', d: 4.4, dl: -1.7 },
+        { l: 96.4, t: 86, sz: 9, bg: '#FFE9C8', gl: 'rgba(255, 218, 166, 0.70)', d: 5.9, dl: -2.3 },
+        { l: 86.4, t: 92, sz: 5, bg: '#D6EBFF', gl: 'rgba(176, 212, 252, 0.72)', d: 3.9, dl: -2.9 }
+      ];
+      for (const st of stars) {
+        frag.appendChild(mkSpan(
+          'agy-fw-star',
+          `left:${st.l}%;top:${st.t}%;width:${st.sz}px;height:${st.sz}px;background:${st.bg};box-shadow:0 0 ${Math.round(st.sz * 1.4)}px ${Math.round(st.sz * 0.45)}px ${st.gl};--dur:${st.d}s;--delay:${st.dl}s;`
+        ));
+      }
+
+      const raindrops = [
+        { l: 2.4, t: -8, h: 74, d: 6.2, dl: -1.1, op: 0.92, s: 1.05 },
+        { l: 6.2, t: -6, h: 58, d: 8.4, dl: -4.2, op: 0.82, s: 0.92 },
+        { l: 10.5, t: -10, h: 82, d: 5.8, dl: -2.7, op: 0.95, s: 1.10 },
+        { l: 14.8, t: -5, h: 62, d: 9.6, dl: -6.1, op: 0.78, s: 0.90 },
+        { l: 19.2, t: -8, h: 68, d: 7.4, dl: -3.5, op: 0.84, s: 0.96 },
+        { l: 25.5, t: -6, h: 54, d: 10.5, dl: -7.8, op: 0.70, s: 0.86 },
+        { l: 74.5, t: -7, h: 56, d: 9.8, dl: -5.0, op: 0.72, s: 0.88 },
+        { l: 80.6, t: -9, h: 76, d: 6.8, dl: -1.9, op: 0.88, s: 1.02 },
+        { l: 85.4, t: -6, h: 64, d: 8.8, dl: -6.4, op: 0.84, s: 0.95 },
+        { l: 89.8, t: -10, h: 84, d: 5.6, dl: -3.2, op: 0.96, s: 1.12 },
+        { l: 93.8, t: -7, h: 66, d: 7.9, dl: -0.8, op: 0.88, s: 1.00 },
+        { l: 97.4, t: -8, h: 72, d: 10.8, dl: -4.6, op: 0.86, s: 0.96 }
+      ];
+      raindrops.forEach((r, i) => {
+        const svg = mkSvgEl('svg', { width: 12, height: r.h, viewBox: `0 0 12 ${r.h}`, fill: 'none', 'aria-hidden': 'true' }, [
+          mkSvgEl('defs', null, [
+            mkSvgEl('linearGradient', { id: `agy-dr-tr-${i}`, x1: 6, y1: 0, x2: 6, y2: r.h - 10, gradientUnits: 'userSpaceOnUse' }, [
+              mkSvgEl('stop', { offset: '0%', 'stop-color': '#D8EAFF', 'stop-opacity': '0' }),
+              mkSvgEl('stop', { offset: '55%', 'stop-color': '#C9E2FF', 'stop-opacity': '0.34' }),
+              mkSvgEl('stop', { offset: '100%', 'stop-color': '#E8F3FF', 'stop-opacity': '0.72' })
+            ]),
+            mkSvgEl('radialGradient', { id: `agy-dr-hd-${i}`, cx: '38%', cy: '35%', r: '62%' }, [
+              mkSvgEl('stop', { offset: '0%', 'stop-color': '#FFFFFF', 'stop-opacity': '0.96' }),
+              mkSvgEl('stop', { offset: '48%', 'stop-color': '#CBE4FF', 'stop-opacity': '0.78' }),
+              mkSvgEl('stop', { offset: '100%', 'stop-color': '#6B93C4', 'stop-opacity': '0.44' })
+            ])
+          ]),
+          mkSvgEl('path', { d: `M6 0 L6 ${r.h - 9}`, stroke: `url(#agy-dr-tr-${i})`, 'stroke-width': '1.45', 'stroke-linecap': 'round' }),
+          mkSvgEl('path', { d: `M6 ${r.h - 13} C8.6 ${r.h - 9.2} 9.3 ${r.h - 5.2} 6 ${r.h - 1.5} C2.7 ${r.h - 5.2} 3.4 ${r.h - 9.2} 6 ${r.h - 13} Z`, fill: `url(#agy-dr-hd-${i})` }),
+          mkSvgEl('circle', { cx: '4.8', cy: String(r.h - 7.4), r: '1.15', fill: '#FFFFFF', 'fill-opacity': '0.95' })
+        ]);
+        frag.appendChild(mkSpan('agy-fw-raindrop', `left:${r.l}%;top:${r.t}%;height:${r.h}px;--dur:${r.d}s;--delay:${r.dl}s;--op:${r.op};--sc:${r.s};`, svg));
+      });
+
+      const petals = [
+        { l: 3.5, t: 8, sz: 20, c1: '#F7FAFF', c2: '#DCEAF9', d: 11.5, dl: -2.4, dx: 46, dy: 240, rot: 42 },
+        { l: 11.2, t: 24, sz: 17, c1: '#FBE6EE', c2: '#E9B9CB', d: 14.2, dl: -6.8, dx: 58, dy: 260, rot: -55 },
+        { l: 17.8, t: 4, sz: 15, c1: '#F4F8FF', c2: '#CFE2F7', d: 10.2, dl: -4.1, dx: 38, dy: 210, rot: 36 },
+        { l: 29.0, t: 2, sz: 16, c1: '#FCE9F0', c2: '#E5B4C6', d: 15.6, dl: -9.2, dx: 52, dy: 230, rot: -48 },
+        { l: 71.5, t: 4, sz: 18, c1: '#F7FAFF', c2: '#D5E6FA', d: 12.8, dl: -3.6, dx: -44, dy: 250, rot: 50 },
+        { l: 81.4, t: 18, sz: 21, c1: '#FBE5ED', c2: '#E7B6C8', d: 13.8, dl: -7.5, dx: -56, dy: 270, rot: -40 },
+        { l: 88.2, t: 6, sz: 16, c1: '#F6FAFF', c2: '#CEE0F6', d: 9.8, dl: -1.6, dx: -36, dy: 220, rot: 62 },
+        { l: 93.4, t: 32, sz: 19, c1: '#FCEAF1', c2: '#E6B7C9', d: 15.2, dl: -10.4, dx: -48, dy: 240, rot: -52 },
+        { l: 96.2, t: 14, sz: 15, c1: '#F4F8FF', c2: '#D8E8FA', d: 11.2, dl: -5.3, dx: -40, dy: 230, rot: 46 }
+      ];
+      petals.forEach((p, i) => {
+        const svg = mkSvgEl('svg', { width: p.sz, height: p.sz, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' }, [
+          mkSvgEl('defs', null, [
+            mkSvgEl('linearGradient', { id: `agy-dr-pt-${i}`, x1: 4, y1: 3, x2: 20, y2: 21, gradientUnits: 'userSpaceOnUse' }, [
+              mkSvgEl('stop', { offset: '0%', 'stop-color': p.c1, 'stop-opacity': '0.94' }),
+              mkSvgEl('stop', { offset: '100%', 'stop-color': p.c2, 'stop-opacity': '0.62' })
+            ]),
+            mkSvgEl('filter', { id: `agy-dr-pb-${i}`, x: '-25%', y: '-25%', width: '150%', height: '150%' }, [
+              mkSvgEl('feGaussianBlur', { stdDeviation: '0.55' })
+            ])
+          ]),
+          mkSvgEl('path', {
+            d: 'M13.2 2.8 C18.4 4.2 21.2 9.4 18.8 15.0 C16.8 19.6 11.2 21.8 6.8 19.2 C4.0 17.5 3.6 12.8 6.2 8.4 C8.2 5.0 10.6 2.2 13.2 2.8 Z',
+            fill: `url(#agy-dr-pt-${i})`,
+            filter: `url(#agy-dr-pb-${i})`
+          })
+        ]);
+        frag.appendChild(mkSpan('agy-fw-petal', `left:${p.l}%;top:${p.t}%;width:${p.sz}px;height:${p.sz}px;--dur:${p.d}s;--delay:${p.dl}s;--dx:${p.dx}px;--dy:${p.dy}px;--rot:${p.rot}deg;`, svg));
+      });
+    } else if (themeId === 'morningMist') {
+      if (isPureMode) frag.appendChild(mkDiv('agy-fw-pure-glow is-morning'));
+      frag.appendChild(mkSpan('agy-fw-mist-beam b1'));
+      frag.appendChild(mkSpan('agy-fw-mist-beam b2'));
+
+      const dewdrops = [
+        { l: 2.6, t: -7, h: 66, d: 7.2, dl: -1.4, op: 0.92, s: 1.04 },
+        { l: 6.4, t: -5, h: 56, d: 9.4, dl: -4.8, op: 0.86, s: 0.92 },
+        { l: 10.8, t: -8, h: 74, d: 6.4, dl: -2.6, op: 0.95, s: 1.10 },
+        { l: 15.2, t: -6, h: 58, d: 10.6, dl: -6.5, op: 0.82, s: 0.90 },
+        { l: 19.6, t: -7, h: 64, d: 8.2, dl: -3.2, op: 0.86, s: 0.98 },
+        { l: 26.0, t: -5, h: 52, d: 11.4, dl: -8.1, op: 0.78, s: 0.88 },
+        { l: 74.0, t: -6, h: 54, d: 10.8, dl: -5.4, op: 0.78, s: 0.88 },
+        { l: 80.4, t: -8, h: 70, d: 7.6, dl: -2.0, op: 0.90, s: 1.02 },
+        { l: 85.2, t: -5, h: 60, d: 9.2, dl: -6.8, op: 0.86, s: 0.96 },
+        { l: 89.6, t: -9, h: 76, d: 6.2, dl: -3.4, op: 0.96, s: 1.12 },
+        { l: 93.8, t: -6, h: 62, d: 8.6, dl: -1.0, op: 0.90, s: 1.00 },
+        { l: 97.4, t: -7, h: 68, d: 11.8, dl: -4.9, op: 0.88, s: 0.96 }
+      ];
+      dewdrops.forEach((r, i) => {
+        const svg = mkSvgEl('svg', { width: 14, height: r.h, viewBox: `0 0 14 ${r.h}`, fill: 'none', 'aria-hidden': 'true' }, [
+          mkSvgEl('defs', null, [
+            mkSvgEl('linearGradient', { id: `agy-mm-tr-${i}`, x1: 7, y1: 0, x2: 7, y2: r.h - 11, gradientUnits: 'userSpaceOnUse' }, [
+              mkSvgEl('stop', { offset: '0%', 'stop-color': '#6B89AA', 'stop-opacity': '0' }),
+              mkSvgEl('stop', { offset: '55%', 'stop-color': '#6B89AA', 'stop-opacity': '0.28' }),
+              mkSvgEl('stop', { offset: '100%', 'stop-color': '#537499', 'stop-opacity': '0.48' })
+            ]),
+            mkSvgEl('radialGradient', { id: `agy-mm-hd-${i}`, cx: '36%', cy: '32%', r: '68%' }, [
+              mkSvgEl('stop', { offset: '0%', 'stop-color': '#FFFFFF', 'stop-opacity': '0.98' }),
+              mkSvgEl('stop', { offset: '56%', 'stop-color': '#EBF3FB', 'stop-opacity': '0.82' }),
+              mkSvgEl('stop', { offset: '100%', 'stop-color': '#5A7BA0', 'stop-opacity': '0.56' })
+            ])
+          ]),
+          mkSvgEl('path', { d: `M7 0 L7 ${r.h - 10}`, stroke: `url(#agy-mm-tr-${i})`, 'stroke-width': '1.5', 'stroke-linecap': 'round' }),
+          mkSvgEl('path', { d: `M7.4 ${r.h - 12.2} C10.6 ${r.h - 8.2} 11.2 ${r.h - 4.0} 7.4 ${r.h - 0.8} C3.8 ${r.h - 4.0} 4.4 ${r.h - 8.2} 7.4 ${r.h - 12.2} Z`, fill: 'rgba(68, 98, 132, 0.24)' }),
+          mkSvgEl('path', { d: `M7 ${r.h - 13.5} C10.2 ${r.h - 9.4} 10.8 ${r.h - 5.0} 7 ${r.h - 1.6} C3.2 ${r.h - 5.0} 3.8 ${r.h - 9.4} 7 ${r.h - 13.5} Z`, fill: `url(#agy-mm-hd-${i})` }),
+          mkSvgEl('circle', { cx: '5.5', cy: String(r.h - 8.0), r: '1.3', fill: '#FFFFFF', 'fill-opacity': '0.98' })
+        ]);
+        frag.appendChild(mkSpan('agy-fw-dewdrop', `left:${r.l}%;top:${r.t}%;height:${r.h}px;--dur:${r.d}s;--delay:${r.dl}s;--op:${r.op};--sc:${r.s};`, svg));
+      });
+
+      const petals = [
+        { l: 4.5, t: 10, sz: 19, d: 11.8, dl: -2.2, dx: 42, dy: 230, rot: 38 },
+        { l: 13.2, t: 28, sz: 17, d: 14.5, dl: -7.1, dx: 54, dy: 250, rot: -46 },
+        { l: 21.0, t: 4, sz: 16, d: 12.6, dl: -4.6, dx: 36, dy: 210, rot: 44 },
+        { l: 79.4, t: 8, sz: 18, d: 13.2, dl: -3.4, dx: -44, dy: 240, rot: -42 },
+        { l: 87.8, t: 22, sz: 20, d: 15.4, dl: -8.6, dx: -52, dy: 260, rot: 50 },
+        { l: 94.5, t: 14, sz: 16, d: 10.8, dl: -1.8, dx: -36, dy: 220, rot: -36 }
+      ];
+      petals.forEach((p, i) => {
+        const svg = mkSvgEl('svg', { width: p.sz, height: p.sz, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' }, [
+          mkSvgEl('defs', null, [
+            mkSvgEl('linearGradient', { id: `agy-mm-pt-${i}`, x1: 4, y1: 3, x2: 20, y2: 21, gradientUnits: 'userSpaceOnUse' }, [
+              mkSvgEl('stop', { offset: '0%', 'stop-color': '#FFFFFF', 'stop-opacity': '0.98' }),
+              mkSvgEl('stop', { offset: '100%', 'stop-color': '#CBDCEE', 'stop-opacity': '0.82' })
+            ]),
+            mkSvgEl('filter', { id: `agy-mm-pb-${i}`, x: '-30%', y: '-30%', width: '160%', height: '160%' }, [
+              mkSvgEl('feDropShadow', { dx: '0', dy: '1.2', stdDeviation: '1.1', 'flood-color': '#517296', 'flood-opacity': '0.34' }),
+              mkSvgEl('feGaussianBlur', { stdDeviation: '0.35' })
+            ])
+          ]),
+          mkSvgEl('path', {
+            d: 'M13.2 2.8 C18.4 4.2 21.2 9.4 18.8 15.0 C16.8 19.6 11.2 21.8 6.8 19.2 C4.0 17.5 3.6 12.8 6.2 8.4 C8.2 5.0 10.6 2.2 13.2 2.8 Z',
+            fill: `url(#agy-mm-pt-${i})`,
+            filter: `url(#agy-mm-pb-${i})`
+          })
+        ]);
+        frag.appendChild(mkSpan('agy-fw-petal is-morning', `left:${p.l}%;top:${p.t}%;width:${p.sz}px;height:${p.sz}px;--dur:${p.d}s;--delay:${p.dl}s;--dx:${p.dx}px;--dy:${p.dy}px;--rot:${p.rot}deg;`, svg));
+      });
+    }
+
+    container.replaceChildren(frag);
+  }
+
+  function resolveFlowerBgState(p, t) {
+    const cfg = getFlowerCfg(p, t.id);
+    const effectiveBgMode = cfg.bgSource === 'custom'
+      ? (customBg ? 'custom' : 'builtin')
+      : cfg.bgSource;
+    const orient = getFlowerOrient();
+    const cachedBuiltin = effectiveBgMode === 'builtin' ? getFlowerBgDataUrl(t.id, orient) : '';
+    const imageDataUrl = effectiveBgMode === 'custom' ? customBg : cachedBuiltin;
+    return {
+      cfg,
+      effectiveBgMode,
+      orient,
+      imageDataUrl,
+      hasBgLayer: effectiveBgMode === 'builtin' || effectiveBgMode === 'custom'
+    };
+  }
+
+  function buildFlowerWindowCSS(p, t, flowerState) {
+    const isDark = t.mode === 'dark';
+    const cfg = flowerState.cfg;
+    const defCfg = FLOWER_DEFAULTS[t.id] || FLOWER_DEFAULTS.morningMist;
+    const cardOp = clampNum(cfg.cardOpacity, 0, 1, defCfg.cardOpacity);
+    const sideOp = clampNum(cfg.sidebarOpacity, 0, 1, defCfg.sidebarOpacity);
+    const compOp = clampNum(cfg.composerOpacity, 0, 1, defCfg.composerOpacity);
+    const blurPx = Math.round(clampNum(cfg.glassBlur, 0, 30, defCfg.glassBlur));
+    const isStationery = p.composerStyle === 'stationery';
+    const isNightSky = isDark && cfg.skyTone === 'night';
+    const hasImageBg = flowerState.hasBgLayer;
+
+    const mkGlassBlur = (px, lightSat) => {
+      if (px <= 0) return 'none';
+      return isDark ? `blur(${px}px) brightness(0.84)` : `blur(${px}px) saturate(${lightSat}%)`;
+    };
+    const cardBlurCss = mkGlassBlur(blurPx, 132);
+    const sideBlurCss = mkGlassBlur(blurPx, 136);
+    const compBlurCss = mkGlassBlur(blurPx, 132);
+    const mobileTopbarBlurCss = isDark ? 'blur(12px) brightness(0.86)' : 'blur(12px) saturate(134%)';
+
+    const bubBase = cardOp === 0 ? 0 : Math.min(1, 0.24 + cardOp * 0.76);
+    const baseComp = isStationery ? Math.max(0, compOp * 0.86) : compOp;
+    const compHoverOp = baseComp === 0 ? 0.06 : Math.min(1, baseComp + 0.05);
+    const compFocusOp = baseComp === 0 ? 0.14 : Math.min(1, baseComp + 0.09);
+
+    const cardVis = Math.min(1, cardOp * 1.35 + (blurPx > 0 ? 0.12 : 0));
+    const sideVis = Math.min(1, sideOp * 1.35 + (blurPx > 0 ? 0.12 : 0));
+    const compVis = Math.min(1, compOp * 1.35 + (blurPx > 0 ? 0.12 : 0));
+
+    const cardBg = !isDark
+      ? `rgba(248, 251, 255, ${cardOp.toFixed(2)})`
+      : `rgba(10, 15, 24, ${cardOp.toFixed(2)})`;
+    const sideBg = !isDark
+      ? `rgba(248, 251, 255, ${sideOp.toFixed(2)})`
+      : `rgba(10, 15, 24, ${sideOp.toFixed(2)})`;
+    const bubBg = !isDark
+      ? `rgba(220, 236, 252, ${bubBase.toFixed(2)})`
+      : `rgba(18, 28, 44, ${bubBase.toFixed(2)})`;
+    const compBg = !isDark
+      ? `rgba(248, 251, 255, ${baseComp.toFixed(2)})`
+      : `rgba(10, 15, 24, ${baseComp.toFixed(2)})`;
+    const compHoverBg = !isDark
+      ? `rgba(252, 254, 255, ${compHoverOp.toFixed(2)})`
+      : `rgba(14, 21, 33, ${compHoverOp.toFixed(2)})`;
+    const compFocusBg = !isDark
+      ? `rgba(255, 255, 255, ${compFocusOp.toFixed(2)})`
+      : `rgba(16, 24, 38, ${compFocusOp.toFixed(2)})`;
+    const preCardBg = cardOp === 0
+      ? 'transparent'
+      : (!isDark
+        ? `rgba(235, 240, 246, ${Math.min(0.88, 0.08 + cardOp * 0.78).toFixed(2)})`
+        : `rgba(10, 15, 24, ${Math.min(0.86, 0.08 + cardOp * 0.72).toFixed(2)})`);
+    const mobileTopbarBg = !isDark
+      ? `rgba(248, 251, 255, ${Math.max(0.72, sideOp * 0.92).toFixed(2)})`
+      : `rgba(10, 15, 24, ${Math.max(0.64, sideOp * 0.90).toFixed(2)})`;
+    const mobileTopbarShadow = !isDark
+      ? '0 4px 14px rgba(42, 66, 94, 0.06)'
+      : '0 4px 16px rgba(4, 10, 20, 0.24)';
+    const desktopTopbarVeil = hasImageBg
+      ? (!isDark
+        ? 'linear-gradient(to bottom, rgba(248, 251, 255, 0.42) 0%, rgba(248, 251, 255, 0) 100%)'
+        : 'linear-gradient(to bottom, rgba(10, 15, 24, 0.36) 0%, rgba(10, 15, 24, 0) 100%)')
+      : 'none';
+
+    const cardShadow = !isDark
+      ? `0 10px 28px rgba(42, 66, 94, ${(0.095 * cardVis).toFixed(3)}), 0 2px 8px rgba(42, 66, 94, ${(0.045 * cardVis).toFixed(3)})`
+      : `0 12px 30px rgba(4, 9, 18, ${(0.34 * cardVis).toFixed(3)}), 0 3px 10px rgba(4, 9, 18, ${(0.18 * cardVis).toFixed(3)})`;
+    const sideShadow = !isDark
+      ? `0 12px 28px rgba(40, 62, 88, ${(0.09 * sideVis).toFixed(3)})`
+      : `0 14px 32px rgba(4, 9, 18, ${(0.32 * sideVis).toFixed(3)})`;
+    const bubShadow = !isDark
+      ? `0 8px 20px rgba(54, 84, 118, ${(0.10 * cardVis).toFixed(3)})`
+      : `0 10px 24px rgba(4, 9, 18, ${(0.32 * cardVis).toFixed(3)})`;
+    const compShadow = !isDark
+      ? `0 12px 30px rgba(42, 66, 94, ${(0.11 * compVis).toFixed(3)}), 0 3px 10px rgba(42, 66, 94, ${(0.05 * compVis).toFixed(3)})`
+      : `0 14px 34px rgba(4, 9, 18, ${(0.40 * compVis).toFixed(3)}), 0 4px 12px rgba(4, 9, 18, ${(0.22 * compVis).toFixed(3)})`;
+    const compShadowHover = !isDark
+      ? `0 15px 34px rgba(42, 66, 94, ${(0.14 * Math.max(0.35, compVis)).toFixed(3)}), 0 4px 12px rgba(42, 66, 94, ${(0.07 * Math.max(0.35, compVis)).toFixed(3)})`
+      : `0 16px 38px rgba(4, 9, 18, ${(0.44 * Math.max(0.35, compVis)).toFixed(3)}), 0 5px 14px rgba(4, 9, 18, ${(0.24 * Math.max(0.35, compVis)).toFixed(3)})`;
+    const compShadowFocus = !isDark
+      ? `0 16px 38px rgba(42, 66, 94, ${(0.15 * Math.max(0.45, compVis)).toFixed(3)}), 0 0 22px ${t.accentSoft}`
+      : `0 18px 42px rgba(4, 9, 18, ${(0.48 * Math.max(0.45, compVis)).toFixed(3)}), 0 0 22px ${t.accentSoft}`;
+
+    const sendDewBg = !isDark
+      ? 'radial-gradient(circle at 28% 24%, rgba(255, 255, 255, 0.42) 0%, rgba(162, 194, 224, 0.16) 38%, transparent 66%), linear-gradient(135deg, #7C9EC2 0%, #5F82A8 100%)'
+      : 'radial-gradient(circle at 26% 24%, rgba(255, 250, 242, 0.80) 0%, rgba(255, 224, 200, 0.36) 40%, transparent 68%), linear-gradient(135deg, #C9DDF4 0%, #9EC0E6 100%)';
+    const sendDewShadow = !isDark
+      ? '0 5px 14px rgba(77, 114, 152, 0.26)'
+      : '0 5px 16px rgba(158, 192, 230, 0.26)';
+    const titleGlow = !isDark
+      ? 'linear-gradient(90deg, rgba(107, 137, 170, 0.68) 0%, rgba(164, 194, 224, 0.24) 72%, transparent 100%)'
+      : 'linear-gradient(90deg, rgba(158, 192, 230, 0.78) 0%, rgba(230, 194, 205, 0.32) 72%, transparent 100%)';
+    const dewTagBg = !isDark
+      ? 'linear-gradient(135deg, rgba(255, 255, 255, 0.74), rgba(212, 228, 245, 0.56))'
+      : 'linear-gradient(135deg, rgba(158, 192, 230, 0.22), rgba(230, 194, 205, 0.14))';
+    const quoteBg = !isDark
+      ? `linear-gradient(135deg, rgba(232, 242, 252, ${Math.min(0.82, Math.max(0.16, cardOp * 0.85)).toFixed(2)}) 0%, rgba(246, 250, 255, ${Math.min(0.72, Math.max(0.12, cardOp * 0.68)).toFixed(2)}) 100%)`
+      : `linear-gradient(135deg, rgba(36, 50, 72, ${Math.min(0.82, Math.max(0.18, cardOp * 0.90)).toFixed(2)}) 0%, rgba(44, 42, 62, ${Math.min(0.68, Math.max(0.14, cardOp * 0.72)).toFixed(2)}) 100%)`;
+    const dividerTint = !isDark ? 'rgba(107, 137, 170, 0.30)' : 'rgba(158, 192, 230, 0.32)';
+    const eaveBg = !isDark
+      ? 'radial-gradient(ellipse 72% 100% at 50% 0%, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0) 75%)'
+      : 'radial-gradient(ellipse 72% 100% at 50% 0%, rgba(168, 200, 236, 0.14), rgba(168, 200, 236, 0) 76%)';
+
+    const mainCabinBg = !isDark ? 'rgba(244, 248, 253, 0.26)' : 'rgba(12, 19, 30, 0.24)';
+    const mainCabinShadow = !isDark
+      ? '0 10px 30px rgba(68, 92, 118, 0.12)'
+      : '0 10px 30px rgba(4, 9, 18, 0.22)';
+
+    const pureShellBg = !isDark
+      ? `radial-gradient(ellipse 46% 36% at 86% 14%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.36) 44%, rgba(244, 247, 250, 0) 76%),
+         radial-gradient(ellipse 34% 28% at 74% 34%, rgba(255, 255, 255, 0.62) 0%, rgba(232, 241, 250, 0) 72%),
+         radial-gradient(ellipse 56% 42% at 14% 22%, rgba(168, 196, 224, 0.34) 0%, rgba(230, 239, 248, 0) 74%),
+         radial-gradient(ellipse 48% 36% at 82% 86%, rgba(214, 224, 236, 0.42) 0%, rgba(236, 242, 248, 0) 72%),
+         radial-gradient(ellipse 38% 30% at 24% 88%, rgba(186, 208, 230, 0.26) 0%, rgba(236, 242, 248, 0) 74%),
+         linear-gradient(135deg, #E2EBF4 0%, #EEF3F8 48%, #E6EEF6 100%)`
+      : (isNightSky
+        ? `radial-gradient(circle 220px at 84% 16%, rgba(128, 166, 214, 0.13) 0%, rgba(10, 16, 26, 0) 74%),
+           radial-gradient(circle 150px at 66% 32%, rgba(188, 166, 186, 0.08) 0%, rgba(10, 16, 26, 0) 72%),
+           radial-gradient(circle 130px at 18% 84%, rgba(214, 186, 154, 0.09) 0%, rgba(9, 14, 24, 0) 70%),
+           radial-gradient(circle 110px at 84% 86%, rgba(200, 156, 176, 0.09) 0%, rgba(9, 14, 24, 0) 72%),
+           radial-gradient(circle 90px at 56% 90%, rgba(224, 202, 172, 0.07) 0%, rgba(9, 14, 24, 0) 70%),
+           linear-gradient(135deg, #070C14 0%, #0D1624 48%, #09101C 100%)`
+        : `radial-gradient(circle 220px at 84% 16%, rgba(170, 204, 242, 0.20) 0%, rgba(24, 34, 50, 0) 74%),
+           radial-gradient(circle 150px at 66% 32%, rgba(232, 214, 226, 0.11) 0%, rgba(24, 34, 50, 0) 72%),
+           radial-gradient(circle 130px at 18% 84%, rgba(248, 226, 198, 0.13) 0%, rgba(20, 28, 42, 0) 70%),
+           radial-gradient(circle 110px at 84% 86%, rgba(238, 196, 212, 0.13) 0%, rgba(20, 28, 42, 0) 72%),
+           radial-gradient(circle 90px at 56% 90%, rgba(255, 240, 216, 0.10) 0%, rgba(20, 28, 42, 0) 70%),
+           linear-gradient(135deg, #101824 0%, #192538 48%, #131D2D 100%)`);
+
+    const bgFilterRule = isNightSky
+      ? 'filter: brightness(0.56) contrast(1.06) saturate(1.06) !important;'
+      : 'filter: none !important;';
+
+    const bgLayerImageRule = flowerState.imageDataUrl
+      ? `background-image: url("${flowerState.imageDataUrl}") !important;
+         background-size: cover !important;
+         background-position: center !important;
+         background-repeat: no-repeat !important;`
+      : `background-image: ${pureShellBg} !important;
+         background-size: cover !important;
+         background-position: center !important;
+         background-repeat: no-repeat !important;`;
+
+    const sidebarSel = ':is([class*="bg-sidebar"], aside, [role="complementary"], [data-slot="sidebar"], [data-testid="sidebar"], [data-slot="sheet-content"], .mat-drawer, .mat-sidenav):not([role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="dialog"] *, [role="alertdialog"] *, [aria-modal="true"] *)';
+    const mainAreaSel = ':is(main, [role="main"], .iframe-panel, [data-testid="chat-container"], [data-testid="conversation-panel"]):not([role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="dialog"] *, [role="alertdialog"] *, [aria-modal="true"] *)';
+    const headerSel = ':is(.app-container header, .app-container [role="banner"], header, [role="banner"]):not([role="dialog"] *, [role="alertdialog"] *, [aria-modal="true"] *)';
+
+    const cardRules = !p.smsBubble
+      ? `
+        /* 独立大圆角雾玻璃 AI 阅读纸页 */
+        [data-testid="agent-response"],
+        [data-testid="agent-message-bubble"],
+        [data-testid="planner-response-text"]:not([data-testid="agent-response"] *):not([data-testid="agent-message-bubble"] *) {
+          box-sizing: border-box !important;
+          border-radius: 20px !important;
+          background: ${cardBg} !important;
+          background-color: ${cardBg} !important;
+          -webkit-backdrop-filter: ${cardBlurCss} !important;
+          backdrop-filter: ${cardBlurCss} !important;
+          border: none !important;
+          box-shadow: ${cardShadow} !important;
+          padding: 14px 18px !important;
+          margin: 10px 0 !important;
+        }
+        [data-testid="agent-response"] [data-testid="planner-response-text"],
+        [data-testid="agent-message-bubble"] [data-testid="planner-response-text"] {
+          background: transparent !important;
+          box-shadow: none !important;
+          border-radius: 0 !important;
+          padding: 0 !important;
+          margin: 0 !important;
+          backdrop-filter: none !important;
+          -webkit-backdrop-filter: none !important;
+        }
+        /* 全圆润凝露用户气泡 */
+        [data-testid="user-message-bubble"],
+        [data-testid="user-message-content"]:not([data-testid="user-message-bubble"] *) {
+          border-radius: 20px 20px 8px 20px !important;
+          background: ${bubBg} !important;
+          background-color: ${bubBg} !important;
+          -webkit-backdrop-filter: ${cardBlurCss} !important;
+          backdrop-filter: ${cardBlurCss} !important;
+          border: none !important;
+          box-shadow: ${bubShadow} !important;
+          color: ${t.strong} !important;
+          padding: 10px 15px !important;
+        }
+        @media (max-width: 768px) {
+          [data-testid="agent-response"],
+          [data-testid="agent-message-bubble"],
+          [data-testid="planner-response-text"]:not([data-testid="agent-response"] *):not([data-testid="agent-message-bubble"] *) {
+            border-radius: 18px !important;
+            padding: 11px 13px !important;
+            margin: 8px 0 !important;
+          }
+        }
+      `
+      : '';
+
+    const composerCoreSel = [
+      'html body .surface-composer-card',
+      'html body .surface-composer > .surface-composer-card',
+      'html body [id="antigravity.agentSidePanelInputBox"] .surface-composer-card',
+      'html body [id="antigravity.agentSidePanelInputBox"] > div.bg-card'
+    ].join(',\n      ');
+    const composerHoverSel = [
+      'html body .surface-composer-card:hover:not(:focus-within)',
+      'html body .surface-composer > .surface-composer-card:hover:not(:focus-within)',
+      'html body [id="antigravity.agentSidePanelInputBox"] .surface-composer-card:hover:not(:focus-within)',
+      'html body [id="antigravity.agentSidePanelInputBox"] > div.bg-card:hover:not(:focus-within)'
+    ].join(',\n      ');
+    const composerFocusSel = [
+      'html body .surface-composer-card:focus-within',
+      'html body .surface-composer > .surface-composer-card:focus-within',
+      'html body [id="antigravity.agentSidePanelInputBox"] .surface-composer-card:focus-within',
+      'html body [id="antigravity.agentSidePanelInputBox"] > div.bg-card:focus-within'
+    ].join(',\n      ');
+
+    return `
+      /* === 花窗对称圆角雾玻璃与阅读仪式感 === */
+      html, body, #root, #app, ga-root, .app-container,
+      [class*="bg-shell"]:not([role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="dialog"] *, [role="alertdialog"] *, [aria-modal="true"] *),
+      [class*="bg-background"]:not([role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="dialog"] *, [role="alertdialog"] *, [aria-modal="true"] *) {
+        background-color: transparent !important;
+        background-image: none !important;
+      }
+
+      ${!hasImageBg ? `
+      html, body {
+        background-color: ${t.canvas} !important;
+        background-image: ${pureShellBg} !important;
+        background-attachment: fixed !important;
+        background-size: cover !important;
+      }
+      ` : ''}
+
+      /* 侧栏柔雾玻璃（实时联动侧栏不透明与玻璃雾化） */
+      ${sidebarSel} {
+        background: ${sideBg} !important;
+        background-color: ${sideBg} !important;
+        -webkit-backdrop-filter: ${sideBlurCss} !important;
+        backdrop-filter: ${sideBlurCss} !important;
+        border: none !important;
+        box-shadow: ${sideShadow} !important;
+      }
+
+      /* 顶栏：桌面端保持通透并辅以轻柔顶雾，手机端使用贴顶高对比柔雾底栏 */
+      ${headerSel} {
+        background: transparent !important;
+        background-color: transparent !important;
+        background-image: ${desktopTopbarVeil} !important;
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+        border: none !important;
+        box-shadow: none !important;
+      }
+
+      @media (min-width: 769px) {
+        .app-container {
+          box-sizing: border-box !important;
+          padding: 10px !important;
+          gap: 10px !important;
+        }
+        ${sidebarSel} {
+          border-radius: 20px !important;
+          overflow: hidden !important;
+        }
+        ${mainAreaSel} {
+          border-radius: 20px !important;
+          background: ${mainCabinBg} !important;
+          background-color: ${mainCabinBg} !important;
+          box-shadow: ${mainCabinShadow} !important;
+          border: none !important;
+          overflow: hidden !important;
+        }
+      }
+
+      @media (max-width: 768px) {
+        .app-container {
+          padding: 0 !important;
+          gap: 0 !important;
+        }
+        ${sidebarSel} {
+          border-radius: 0 20px 20px 0 !important;
+        }
+        ${mainAreaSel} {
+          border-radius: 0 !important;
+          background: transparent !important;
+          box-shadow: none !important;
+        }
+        ${headerSel} {
+          background: ${mobileTopbarBg} !important;
+          background-color: ${mobileTopbarBg} !important;
+          background-image: none !important;
+          -webkit-backdrop-filter: ${mobileTopbarBlurCss} !important;
+          backdrop-filter: ${mobileTopbarBlurCss} !important;
+          box-shadow: ${mobileTopbarShadow} !important;
+        }
+      }
+
+      ${cardRules}
+
+      /* 悬浮雾玻璃输入舱（实时联动输入框不透明与雾化，禁用亚像素位移） */
+      ${composerCoreSel} {
+        border-radius: 24px !important;
+        background: ${compBg} !important;
+        background-color: ${compBg} !important;
+        -webkit-backdrop-filter: ${compBlurCss} !important;
+        backdrop-filter: ${compBlurCss} !important;
+        border: none !important;
+        outline: none !important;
+        box-shadow: ${compShadow} !important;
+        transform: none !important;
+      }
+      ${composerHoverSel} {
+        background: ${compHoverBg} !important;
+        background-color: ${compHoverBg} !important;
+        border: none !important;
+        outline: none !important;
+        box-shadow: ${compShadowHover} !important;
+        transform: none !important;
+      }
+      ${composerFocusSel} {
+        background: ${compFocusBg} !important;
+        background-color: ${compFocusBg} !important;
+        border: none !important;
+        outline: none !important;
+        box-shadow: ${compShadowFocus} !important;
+        transform: none !important;
+      }
+
+      button[data-testid="send-button"]:not(:disabled),
+      .agy-send-button:not(:disabled),
+      button[type="submit"]:not(:disabled),
+      button[aria-label*="Send" i]:not(:disabled),
+      button[aria-label*="发送"]:not(:disabled) {
+        background: ${sendDewBg} !important;
+        color: ${t.accentText} !important;
+        border: none !important;
+        border-radius: 999px !important;
+        box-shadow: ${sendDewShadow} !important;
+      }
+
+      /* 正文阅读仪式感：标题柔雾光带、居中花瓣露珠分割饰、圆角水印书签引用卡、玻璃珠行内代码 */
+      :is([data-markdown-root], .prose, [class*="markdown" i]) :is(h1, h2, h3) {
+        position: relative !important;
+        padding-bottom: 6px !important;
+      }
+      :is([data-markdown-root], .prose, [class*="markdown" i]) :is(h1, h2, h3)::after {
+        content: "" !important;
+        position: absolute !important;
+        left: 0 !important;
+        bottom: 0 !important;
+        width: 44px !important;
+        height: 3px !important;
+        border-radius: 999px !important;
+        background: ${titleGlow} !important;
+      }
+      :is([data-markdown-root], .prose, [class*="markdown" i]) hr {
+        border: none !important;
+        height: 14px !important;
+        margin: 1.05em 0 !important;
+        background-color: transparent !important;
+        background-image:
+          ${FLOWER_HR_ICON[t.id]},
+          linear-gradient(90deg, transparent 0%, ${dividerTint} 36%, transparent 45%, transparent 55%, ${dividerTint} 64%, transparent 100%) !important;
+        background-repeat: no-repeat, no-repeat !important;
+        background-position: center center, center center !important;
+        background-size: 46px 14px, 100% 1px !important;
+        opacity: 0.92 !important;
+      }
+      :is([data-markdown-root], .prose, [class*="markdown" i]) hr::after {
+        content: none !important;
+        display: none !important;
+      }
+      :is([data-markdown-root], .prose, [class*="markdown" i]) blockquote {
+        position: relative !important;
+        background: ${quoteBg} !important;
+        border: none !important;
+        border-left: none !important;
+        border-radius: 16px !important;
+        padding: 10px 38px 10px 14px !important;
+        box-shadow: none !important;
+        overflow: hidden !important;
+        color: ${t.textSub} !important;
+      }
+      :is([data-markdown-root], .prose, [class*="markdown" i]) blockquote::before {
+        content: none !important;
+        display: none !important;
+      }
+      :is([data-markdown-root], .prose, [class*="markdown" i]) blockquote::after {
+        content: "" !important;
+        position: absolute !important;
+        top: 6px !important;
+        right: 10px !important;
+        width: 26px !important;
+        height: 26px !important;
+        pointer-events: none !important;
+        background-image: ${FLOWER_QUOTE_WATERMARK[t.id]} !important;
+        background-repeat: no-repeat !important;
+        background-size: contain !important;
+      }
+      :is([data-markdown-root], .prose, [class*="markdown" i]) :not(pre) > code {
+        border-radius: 999px !important;
+        padding: 1px 9px !important;
+        background: ${dewTagBg} !important;
+        box-shadow: none !important;
+      }
+      pre {
+        background: ${preCardBg} !important;
+        border: none !important;
+        border-radius: 14px !important;
+      }
+
+      /* 窗景微动氛围层（位于背景之上、界面之下） */
+      #${FLOWER_FX_ID} {
+        position: fixed !important;
+        inset: 0 !important;
+        pointer-events: none !important;
+        z-index: 0 !important;
+        overflow: hidden !important;
+      }
+      #${FLOWER_FX_ID} .agy-fw-eave-mist {
+        position: absolute;
+        top: 0;
+        left: 8%;
+        right: 8%;
+        height: 24px;
+        border-radius: 0 0 999px 999px;
+        filter: blur(10px);
+        background: ${eaveBg};
+      }
+      #${FLOWER_FX_ID} .agy-fw-pure-glow {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        animation: agyFwHaloBreath 9s ease-in-out infinite;
+      }
+      #${FLOWER_FX_ID} .agy-fw-pure-glow.is-dusk {
+        background:
+          radial-gradient(ellipse 30% 24% at 86% 18%, rgba(182, 212, 246, 0.22), transparent 72%),
+          radial-gradient(ellipse 28% 22% at 15% 86%, rgba(252, 224, 194, 0.18), transparent 72%),
+          radial-gradient(ellipse 26% 20% at 82% 88%, rgba(242, 198, 214, 0.16), transparent 72%);
+      }
+      #${FLOWER_FX_ID} .agy-fw-pure-glow.is-morning {
+        background:
+          radial-gradient(ellipse 36% 28% at 86% 14%, rgba(255, 255, 255, 0.56), transparent 72%),
+          radial-gradient(ellipse 34% 26% at 16% 84%, rgba(255, 255, 255, 0.44), transparent 72%);
+      }
+      #${FLOWER_FX_ID} .agy-fw-raindrop,
+      #${FLOWER_FX_ID} .agy-fw-dewdrop {
+        position: absolute;
+        width: 14px;
+        pointer-events: none;
+        will-change: transform, opacity;
+        animation: agyFwDropFall var(--dur, 7.5s) cubic-bezier(0.35, 0.08, 0.65, 0.92) var(--delay, 0s) infinite;
+      }
+      #${FLOWER_FX_ID} .agy-fw-raindrop svg,
+      #${FLOWER_FX_ID} .agy-fw-dewdrop svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+      #${FLOWER_FX_ID} .agy-fw-petal {
+        position: absolute;
+        pointer-events: none;
+        will-change: transform, opacity;
+        animation: agyFwPetalDrift var(--dur, 12s) ease-in-out var(--delay, 0s) infinite;
+      }
+      #${FLOWER_FX_ID} .agy-fw-petal svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+      #${FLOWER_FX_ID} .agy-fw-star {
+        position: absolute;
+        border-radius: 999px;
+        pointer-events: none;
+        will-change: transform, opacity;
+        animation: agyFwStarPulse var(--dur, 4.8s) ease-in-out var(--delay, 0s) infinite;
+      }
+      #${FLOWER_FX_ID} .agy-fw-mist-beam {
+        position: absolute;
+        width: 44vw;
+        height: 120vh;
+        top: -12vh;
+        pointer-events: none;
+        filter: blur(28px);
+        will-change: transform, opacity;
+        animation: agyFwMistDrift 14s ease-in-out infinite;
+      }
+      #${FLOWER_FX_ID} .agy-fw-mist-beam.b1 {
+        left: -10vw;
+        background: linear-gradient(122deg, transparent 15%, rgba(255, 255, 255, 0.44) 48%, rgba(212, 232, 250, 0.24) 68%, transparent 86%);
+      }
+      #${FLOWER_FX_ID} .agy-fw-mist-beam.b2 {
+        right: -12vw;
+        background: linear-gradient(118deg, transparent 16%, rgba(232, 244, 255, 0.34) 46%, rgba(255, 255, 255, 0.46) 66%, transparent 86%);
+        animation-duration: 17.5s;
+        animation-delay: -6.5s;
+      }
+      @keyframes agyFwDropFall {
+        0% { transform: translate3d(0, -16px, 0) scale(var(--sc, 1)); opacity: 0; }
+        10% { opacity: var(--op, 0.9); }
+        78% { opacity: var(--op, 0.85); }
+        100% { transform: translate3d(0, 74vh, 0) scale(var(--sc, 1)); opacity: 0; }
+      }
+      @keyframes agyFwPetalDrift {
+        0% { transform: translate3d(0, -14px, 0) rotate(0deg); opacity: 0; }
+        12% { opacity: 0.88; }
+        52% { transform: translate3d(calc(var(--dx, 40px) * 0.55), calc(var(--dy, 230px) * 0.52), 0) rotate(calc(var(--rot, 40deg) * 0.6)); opacity: 0.92; }
+        84% { opacity: 0.72; }
+        100% { transform: translate3d(var(--dx, 40px), var(--dy, 230px), 0) rotate(var(--rot, 40deg)); opacity: 0; }
+      }
+      @keyframes agyFwStarPulse {
+        0%, 100% { opacity: 0.16; transform: scale(0.82); }
+        50% { opacity: 0.88; transform: scale(1.26); }
+      }
+      @keyframes agyFwMistDrift {
+        0%, 100% { transform: translate3d(-18px, 0, 0) rotate(-6deg); opacity: 0.52; }
+        50% { transform: translate3d(24px, 14px, 0) rotate(-3deg); opacity: 0.90; }
+      }
+      @keyframes agyFwHaloBreath {
+        0%, 100% { opacity: 0.68; }
+        50% { opacity: 1; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #${FLOWER_FX_ID} .agy-fw-raindrop,
+        #${FLOWER_FX_ID} .agy-fw-dewdrop,
+        #${FLOWER_FX_ID} .agy-fw-petal,
+        #${FLOWER_FX_ID} .agy-fw-star,
+        #${FLOWER_FX_ID} .agy-fw-mist-beam,
+        #${FLOWER_FX_ID} .agy-fw-pure-glow {
+          animation: none !important;
+        }
+      }
+
+      #${BG_LAYER_ID} {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: -1 !important;
+        pointer-events: none !important;
+        background-color: ${t.canvas} !important;
+        ${bgLayerImageRule}
+        ${bgFilterRule}
+      }
+    `;
+  }
+
   function buildCSS(p) {
     if (!p.enabled) return '';
     const t = THEMES[p.theme] || THEMES.sage;
     const isDark = t.mode === 'dark';
-    const hasBgImg = !!customBg;
+    const isFlower = isFlowerTheme(t);
+    const flowerState = isFlower ? resolveFlowerBgState(p, t) : null;
+    const hasBgImg = !isFlower && !!customBg;
     const isPaperbook = t.trpgDecor === 'paperbook';
-    const hasEffectiveBg = hasBgImg || isPaperbook;
-    const effectiveBgUrl = hasBgImg ? customBg : (isPaperbook ? (paperbookBg || PAPERBOOK_BG_URL) : '');
+    const hasEffectiveBg = isFlower ? flowerState.hasBgLayer : (hasBgImg || isPaperbook);
+    const effectiveBgUrl = isFlower
+      ? (flowerState.imageDataUrl || '')
+      : (hasBgImg ? customBg : (isPaperbook ? (paperbookBg || PAPERBOOK_BG_URL) : ''));
     const hasHeaderImg = !!customHeader;
     const veilAlpha = clampNum(p.veilOpacity, 0, 0.95, DEFAULT_PREFS.veilOpacity);
     const headerVeilAlpha = clampNum(p.headerVeilOpacity, 0, 0.90, DEFAULT_PREFS.headerVeilOpacity);
@@ -963,6 +2047,7 @@
     const isChatFontOnly = p.fontScope === 'chat';
     const dlg = resolveDialoguePalette(t, p.dialogueHighlight);
     const dlgWeightShadow = isDark ? '0 0 0.3px currentColor' : '0 0 0.35px currentColor';
+    const flowerCSS = (!IS_MCP_APP_FRAME && isFlower) ? buildFlowerWindowCSS(p, t, flowerState) : '';
 
     const composerCoreList = [
       'html body .surface-composer-card',
@@ -2113,10 +3198,11 @@
       ${paragraphIndentCSS}
       ${smsBubbleCSS}
       ${dialogueHighlightCSS}
-      ${customBgTransparencyCSS}
+      ${!isFlower ? customBgTransparencyCSS : ''}
       ${customHeaderCSS}
+      ${flowerCSS}
 
-      /* 弹窗与设置窗口底色保护：自定义壁纸或纸书底图模式下保持实体底色不叠字 */
+      /* 弹窗与设置窗口底色保护：自定义壁纸或纸书/花窗底图模式下保持实体底色不叠字 */
       [role="dialog"], [role="alertdialog"], [aria-modal="true"] {
         --background: var(--cream-popover) !important;
         --shell: var(--cream-popover) !important;
@@ -2131,6 +3217,7 @@
         background-color: var(--cream-popover) !important;
       }
 
+      ${!isFlower ? `
       #${BG_LAYER_ID} {
         position: fixed !important;
         inset: 0 !important;
@@ -2149,6 +3236,7 @@
              background-position: center top !important;
              background-repeat: repeat-y !important;`}
       }
+      ` : ''}
 
       ::-webkit-scrollbar { width: 3px; height: 3px; }
       ::-webkit-scrollbar-thumb { background: var(--cream-hairline-strong); border-radius: 99px; }
@@ -2171,7 +3259,12 @@
   function renderBgLayer() {
     if (IS_MCP_APP_FRAME || !document.body) return;
     let layer = document.getElementById(BG_LAYER_ID);
-    const needLayer = prefs.enabled && (!!customBg || prefs.theme === 'paperbook');
+    const t = THEMES[prefs.theme] || THEMES.sage;
+    const needLayer = prefs.enabled && (
+      isFlowerTheme(t)
+        ? resolveFlowerBgState(prefs, t).hasBgLayer
+        : (!!customBg || prefs.theme === 'paperbook')
+    );
     if (!needLayer) {
       if (layer) layer.remove();
       return;
@@ -2180,6 +3273,37 @@
       layer = document.createElement('div');
       layer.id = BG_LAYER_ID;
       document.body.insertBefore(layer, document.body.firstChild);
+    }
+  }
+
+  function renderFlowerFxLayer() {
+    if (IS_MCP_APP_FRAME || !document.body) return;
+    let fx = document.getElementById(FLOWER_FX_ID);
+    const t = THEMES[prefs.theme] || THEMES.sage;
+    const flowerActive = prefs.enabled && isFlowerTheme(t);
+    const flowerCfg = flowerActive ? getFlowerCfg(prefs, t.id) : null;
+    const needFx = Boolean(flowerActive && flowerCfg && flowerCfg.fxEnabled);
+    if (!needFx) {
+      if (fx) fx.remove();
+      return;
+    }
+    const isPure = resolveFlowerBgState(prefs, t).effectiveBgMode === 'pure';
+    const fxSig = `${t.id}|${isPure ? 'pure' : 'img'}`;
+    if (!fx) {
+      fx = document.createElement('div');
+      fx.id = FLOWER_FX_ID;
+      fx.setAttribute('aria-hidden', 'true');
+      fx.setAttribute('data-ag-rewrite-ignore', '1');
+      const bgLayer = document.getElementById(BG_LAYER_ID);
+      if (bgLayer && bgLayer.parentElement === document.body) {
+        bgLayer.insertAdjacentElement('afterend', fx);
+      } else {
+        document.body.insertBefore(fx, document.body.firstChild);
+      }
+    }
+    if (fx.dataset.fxSig !== fxSig) {
+      fx.dataset.fxSig = fxSig;
+      buildFlowerFxNodes(fx, t.id, isPure);
     }
   }
 
@@ -2362,8 +3486,8 @@
     if (!node) return false;
     const el = node.nodeType === 1 ? node : node.parentElement;
     if (!el) return false;
-    if (el.id === QR_DOCK_ID || el.id === UI_HOST_ID || el.id === BG_LAYER_ID || el.id === SMS_TYPING_PILL_ID) return true;
-    return !!(el.closest && el.closest(`#${QR_DOCK_ID}, #${UI_HOST_ID}, #${BG_LAYER_ID}, #${SMS_TYPING_PILL_ID}`));
+    if (el.id === QR_DOCK_ID || el.id === UI_HOST_ID || el.id === BG_LAYER_ID || el.id === FLOWER_FX_ID || el.id === SMS_TYPING_PILL_ID) return true;
+    return !!(el.closest && el.closest(`#${QR_DOCK_ID}, #${UI_HOST_ID}, #${BG_LAYER_ID}, #${FLOWER_FX_ID}, #${SMS_TYPING_PILL_ID}`));
   }
 
   function startDialogueObserver() {
@@ -3045,6 +4169,8 @@
 
   function buildThemeSyncPayload() {
     const t = THEMES[prefs.theme] || THEMES.sage;
+    const flowerOri = getFlowerOrient();
+    const flowerKey = isFlowerTheme(t) ? getFlowerBgCacheKey(t.id, flowerOri) : '';
     return {
       type: 'agy-cream-theme-sync',
       syncTs: lastAppliedSyncTs || Date.now(),
@@ -3053,11 +4179,17 @@
       mode: t.mode,
       prefs: {
         ...prefs,
-        dockPinnedIds: Array.isArray(prefs.dockPinnedIds) ? [...prefs.dockPinnedIds] : []
+        dockPinnedIds: Array.isArray(prefs.dockPinnedIds) ? [...prefs.dockPinnedIds] : [],
+        flower: {
+          duskRain: { ...getFlowerCfg(prefs, 'duskRain') },
+          morningMist: { ...getFlowerCfg(prefs, 'morningMist') }
+        }
       },
       bgSig: getImgSig(customBg),
       headerSig: getImgSig(customHeader),
       paperbookBgSig: getImgSig(paperbookBg),
+      flowerBgKey: flowerKey,
+      flowerBgSig: flowerKey ? getImgSig(getFlowerBgDataUrl(t.id, flowerOri)) : '',
       palette: {
         id: t.id,
         name: t.name,
@@ -3511,6 +4643,13 @@
       if (typeof data.paperbookBgSig === 'string' && data.paperbookBgSig !== getImgSig(paperbookBg)) {
         paperbookBg = gmGet(PAPERBOOK_BG_KEY, '') || '';
         if (prefs.theme === 'paperbook') stateChanged = true;
+      }
+      if (typeof data.flowerBgKey === 'string' && data.flowerBgKey && typeof data.flowerBgSig === 'string') {
+        const curFlowerVal = flowerBgCache[data.flowerBgKey] || gmGet(FLOWER_BG_CACHE_PREFIX + data.flowerBgKey, '') || '';
+        if (data.flowerBgSig !== getImgSig(curFlowerVal)) {
+          flowerBgCache[data.flowerBgKey] = gmGet(FLOWER_BG_CACHE_PREFIX + data.flowerBgKey, '') || '';
+          if (isFlowerTheme(prefs.theme)) stateChanged = true;
+        }
       }
 
       if (IS_MCP_APP_FRAME) {
@@ -4281,7 +5420,15 @@
     if (prefs.enabled && prefs.theme === 'paperbook' && !paperbookBg) {
       ensurePaperbookBgCached();
     }
+    if (prefs.enabled && isFlowerTheme(prefs.theme)) {
+      const fState = resolveFlowerBgState(prefs, THEMES[prefs.theme]);
+      lastFlowerOrient = fState.orient;
+      if (fState.effectiveBgMode === 'builtin' && !fState.imageDataUrl) {
+        ensureFlowerBgCached(prefs.theme, fState.orient);
+      }
+    }
     renderBgLayer();
+    renderFlowerFxLayer();
     broadcastThemeToSubframes();
     if (!IS_MCP_APP_FRAME) {
       if (!prefs.enabled || prefs.dialogueHighlight === 'off') clearDialogueHighlights();
@@ -4368,11 +5515,26 @@
   let lastDockActionTs = 0;
   let lastUiError = null;
 
-  function updatePrefs(patch) {
+  function updatePrefs(patch, opts) {
     prefs = normalizePrefs({ ...prefs, ...patch });
     lastAppliedSyncTs = Date.now();
     savePrefs(prefs);
-    applyTheme();
+    applyTheme(opts || null);
+  }
+
+  function updateFlowerPrefs(themeId, patch, opts) {
+    const cur = getFlowerCfg(prefs, themeId);
+    const nextFlower = {
+      duskRain: getFlowerCfg(prefs, 'duskRain'),
+      morningMist: getFlowerCfg(prefs, 'morningMist'),
+      [themeId]: normalizeFlowerEntry(themeId, { ...cur, ...patch })
+    };
+    prefs = normalizePrefs({ ...prefs, flower: nextFlower });
+    lastAppliedSyncTs = Date.now();
+    if (!opts || opts.save !== false) {
+      savePrefs(prefs);
+    }
+    applyTheme(opts || null);
   }
 
   function makeEl(tag, styles, props, children) {
@@ -4412,7 +5574,19 @@
       svg.appendChild(n);
     };
 
-    if (iconType === 'moon') {
+    if (iconType === 'duskRain') {
+      // 暮雨花窗单色细线花瓣与细雨
+      add('path', { d: 'M14.8 4.2c3 .8 4.3 3.3 2.9 5.7-1.5 2.4-4.7 3-6.8 1.1-1.2-1.5-.4-4.9 3.9-6.8Z' });
+      add('path', { d: 'M8.2 12.6l-1.9 4.4M12 16.4l-1.7 4.1M18.2 15.6l-1.5 3.6' });
+    } else if (iconType === 'morningMist') {
+      // 朝雾花窗单色细线晨花与露珠
+      add('circle', { cx: '11.5', cy: '11.5', r: '1.9' });
+      add('path', { d: 'M11.5 4.8c1.7 1.9 1.7 3.7 0 4.8-1.7-1.1-1.7-2.9 0-4.8Z' });
+      add('path', { d: 'M18.2 11.5c-1.9 1.7-3.7 1.7-4.8 0 1.1-1.7 2.9-1.7 4.8 0Z' });
+      add('path', { d: 'M11.5 18.2c-1.7-1.9-1.7-3.7 0-4.8 1.7 1.1 1.7 2.9 0 4.8Z' });
+      add('path', { d: 'M4.8 11.5c1.9-1.7 3.7-1.7 4.8 0-1.1 1.7-2.9 1.7-4.8 0Z' });
+      add('path', { d: 'M19.2 15.6c.9 1.3 1.6 2.1 1.6 3a1.6 1.6 0 1 1-3.2 0c0-.9.7-1.7 1.6-3Z' });
+    } else if (iconType === 'moon') {
       add('path', { d: 'M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.8 6.8 0 0 0 11 11Z' });
     } else if (iconType === 'sparkle') {
       // 四芒星（少女乌托邦单色细线图标）
@@ -4799,6 +5973,260 @@
             });
           }))
         : null;
+
+      const isFlowerActive = isFlowerTheme(prefs.theme);
+      let flowerSection = null;
+      if (isFlowerActive) {
+        const fId = prefs.theme;
+        const fCfg = getFlowerCfg(prefs, fId);
+        const fDef = FLOWER_DEFAULTS[fId] || FLOWER_DEFAULTS.morningMist;
+
+        const flowerPillBtnStyle = (active) => [
+          'border:none !important',
+          `background:${active ? t.accent : t.popover} !important`,
+          `color:${active ? t.accentText : t.textSub} !important`,
+          `font-family:${fontStack} !important`,
+          'font-size:9.5px !important',
+          `font-weight:${active ? '600' : '400'} !important`,
+          'padding:4px 6px !important',
+          'border-radius:999px !important',
+          'cursor:pointer !important',
+          'white-space:nowrap !important',
+          'text-align:center !important'
+        ].join(';');
+
+        const flowerSubLabelStyle = `font-size:9.5px !important;color:${t.textSub} !important;display:flex !important;justify-content:space-between !important;align-items:center !important;background:transparent !important;`;
+
+        const bgSourceRow = makeEl('div', 'display:grid !important;grid-template-columns:repeat(3,1fr) !important;gap:4px !important;background:transparent !important;', null, [
+          ['builtin', '花窗底图'],
+          ['custom', '自选壁纸'],
+          ['pure', '纯色柔雾']
+        ].map(([key, label]) => makeEl('button', flowerPillBtnStyle(fCfg.bgSource === key), {
+          type: 'button',
+          'data-flower-ctrl': `bg-${key}`,
+          text: label,
+          onclick: () => {
+            if (key === 'custom' && !customBg) {
+              pickLocalImage(1600, 0.86, (dataUrl) => {
+                customBg = dataUrl;
+                lastAppliedSyncTs = Date.now();
+                gmSet(BG_IMAGE_KEY, dataUrl);
+                updateFlowerPrefs(fId, { bgSource: 'custom' });
+              });
+              return;
+            }
+            updateFlowerPrefs(fId, { bgSource: key });
+          }
+        })));
+
+        const customBgOpsRow = (fCfg.bgSource === 'custom' && customBg)
+          ? makeEl('div', 'display:grid !important;grid-template-columns:1fr 1fr !important;gap:4px !important;background:transparent !important;', null, [
+              makeEl('button', flowerPillBtnStyle(false), {
+                type: 'button',
+                'data-flower-ctrl': 'custom-replace',
+                text: '更换壁纸',
+                onclick: () => {
+                  pickLocalImage(1600, 0.86, (dataUrl) => {
+                    customBg = dataUrl;
+                    lastAppliedSyncTs = Date.now();
+                    gmSet(BG_IMAGE_KEY, dataUrl);
+                    updateFlowerPrefs(fId, { bgSource: 'custom' });
+                  });
+                }
+              }),
+              makeEl('button', flowerPillBtnStyle(false), {
+                type: 'button',
+                'data-flower-ctrl': 'custom-clear',
+                text: '清除壁纸',
+                onclick: () => {
+                  customBg = '';
+                  lastAppliedSyncTs = Date.now();
+                  gmSet(BG_IMAGE_KEY, '');
+                  updateFlowerPrefs(fId, { bgSource: 'builtin' });
+                }
+              })
+            ])
+          : null;
+
+        const skyToneBlock = fId === 'duskRain'
+          ? makeEl('div', 'display:flex !important;flex-direction:column !important;gap:4px !important;background:transparent !important;', { 'data-flower-ctrl': 'sky-section' }, [
+              makeEl('div', flowerSubLabelStyle, null, [
+                makeEl('span', 'background:transparent !important;', { text: '天色' }),
+                makeEl('span', 'background:transparent !important;', { text: fCfg.skyTone === 'night' ? '夜雨' : '暮雨' })
+              ]),
+              makeEl('div', 'display:grid !important;grid-template-columns:1fr 1fr !important;gap:4px !important;background:transparent !important;', null, [
+                ['dusk', '暮雨'],
+                ['night', '夜雨']
+              ].map(([key, label]) => makeEl('button', flowerPillBtnStyle(fCfg.skyTone === key), {
+                type: 'button',
+                'data-flower-ctrl': `sky-${key}`,
+                text: label,
+                onclick: () => updateFlowerPrefs(fId, { skyTone: key })
+              })))
+            ])
+          : null;
+
+        const fxRow = makeEl('div', 'display:grid !important;grid-template-columns:1fr 1fr !important;gap:4px !important;background:transparent !important;', null, [
+          [true, '开启'],
+          [false, '静谧']
+        ].map(([val, label]) => makeEl('button', flowerPillBtnStyle(fCfg.fxEnabled === val), {
+          type: 'button',
+          'data-flower-ctrl': val ? 'fx-on' : 'fx-off',
+          text: label,
+          onclick: () => updateFlowerPrefs(fId, { fxEnabled: val })
+        })));
+
+        const makeFlowerSlider = ({ label, key, min, max, step, value, format }) => {
+          const nameEl = makeEl('span', [
+            'font-size:9.5px !important',
+            `color:${t.text} !important`,
+            'white-space:nowrap !important',
+            'flex-shrink:0 !important',
+            'background:transparent !important'
+          ].join(';'), { text: label });
+
+          const slider = makeEl('input', [
+            'flex:1 !important',
+            'min-width:0 !important',
+            'height:4px !important',
+            'margin:0 !important',
+            'padding:0 !important',
+            'border:none !important',
+            'outline:none !important',
+            'background:transparent !important',
+            `accent-color:${t.accent} !important`,
+            'cursor:pointer !important'
+          ].join(';'), {
+            type: 'range',
+            'data-flower-ctrl': `slider-${key}`,
+            min: String(min),
+            max: String(max),
+            step: String(step)
+          });
+          slider.value = String(value);
+
+          const valEl = makeEl('span', [
+            'font-size:9.5px !important',
+            'font-variant-numeric:tabular-nums !important',
+            `color:${t.textSub} !important`,
+            'min-width:30px !important',
+            'text-align:right !important',
+            'flex-shrink:0 !important',
+            'background:transparent !important'
+          ].join(';'), { text: format(value) });
+
+          slider.addEventListener('input', () => {
+            const nextVal = Number(slider.value);
+            updateFlowerPrefs(fId, { [key]: nextVal }, { preservePanel: true, save: false });
+            const latest = getFlowerCfg(prefs, fId)[key];
+            valEl.textContent = format(latest);
+          });
+          slider.addEventListener('change', () => {
+            savePrefs(prefs);
+          });
+
+          return makeEl('div', 'display:flex !important;align-items:center !important;gap:6px !important;min-width:0 !important;background:transparent !important;', null, [
+            nameEl,
+            slider,
+            valEl
+          ]);
+        };
+
+        const resetSlidersBtn = makeEl('button', [
+          'border:none !important',
+          `background:${t.popover} !important`,
+          `color:${t.textSub} !important`,
+          `font-family:${fontStack} !important`,
+          'font-size:9px !important',
+          'font-weight:500 !important',
+          'padding:2.5px 8px !important',
+          'border-radius:999px !important',
+          'cursor:pointer !important',
+          'white-space:nowrap !important'
+        ].join(';'), {
+          type: 'button',
+          'data-flower-ctrl': 'reset-sliders',
+          text: '恢复默认',
+          onclick: () => {
+            updateFlowerPrefs(fId, {
+              cardOpacity: fDef.cardOpacity,
+              sidebarOpacity: fDef.sidebarOpacity,
+              composerOpacity: fDef.composerOpacity,
+              glassBlur: fDef.glassBlur
+            });
+          }
+        });
+
+        const flowerCard = makeEl('div', [
+          `background:${t.sidebarMuted} !important`,
+          'border:none !important',
+          'border-radius:12px !important',
+          'padding:8px !important',
+          'display:flex !important',
+          'flex-direction:column !important',
+          'gap:6px !important'
+        ].join(';'), { 'data-flower-ctrl': 'card' }, [
+          makeEl('div', flowerSubLabelStyle, null, [
+            makeEl('span', 'background:transparent !important;', { text: '背景来源' })
+          ]),
+          bgSourceRow,
+          customBgOpsRow,
+          skyToneBlock,
+          makeEl('div', flowerSubLabelStyle, null, [
+            makeEl('span', 'background:transparent !important;', { text: '窗景微动' }),
+            makeEl('span', 'background:transparent !important;', { text: fCfg.fxEnabled ? '开启' : '静谧' })
+          ]),
+          fxRow,
+          makeEl('div', flowerSubLabelStyle, null, [
+            makeEl('span', 'background:transparent !important;', { text: '雾玻调节' }),
+            resetSlidersBtn
+          ]),
+          makeFlowerSlider({
+            label: '阅读卡不透明',
+            key: 'cardOpacity',
+            min: 0,
+            max: 1,
+            step: 0.01,
+            value: fCfg.cardOpacity,
+            format: (v) => `${Math.round(v * 100)}%`
+          }),
+          makeFlowerSlider({
+            label: '侧栏不透明',
+            key: 'sidebarOpacity',
+            min: 0,
+            max: 1,
+            step: 0.01,
+            value: fCfg.sidebarOpacity,
+            format: (v) => `${Math.round(v * 100)}%`
+          }),
+          makeFlowerSlider({
+            label: '输入框不透明',
+            key: 'composerOpacity',
+            min: 0,
+            max: 1,
+            step: 0.01,
+            value: fCfg.composerOpacity,
+            format: (v) => `${Math.round(v * 100)}%`
+          }),
+          makeFlowerSlider({
+            label: '玻璃雾化',
+            key: 'glassBlur',
+            min: 0,
+            max: 30,
+            step: 1,
+            value: fCfg.glassBlur,
+            format: (v) => `${Math.round(v)}px`
+          })
+        ]);
+
+        flowerSection = makeEl('div', 'display:flex !important;flex-direction:column !important;gap:4px !important;background:transparent !important;', { 'data-flower-ctrl': 'section' }, [
+          makeEl('div', secLabelStyle, null, [
+            makeEl('span', 'background:transparent !important;', { text: '花窗玻璃与背景' }),
+            makeEl('span', 'background:transparent !important;', { text: t.name })
+          ]),
+          flowerCard
+        ]);
+      }
 
       const dockSeg = makeEl('div', `display:grid !important;grid-template-columns:1fr 1fr !important;gap:3px !important;background:${t.sidebarMuted} !important;padding:2px !important;border-radius:8px !important;`, null, [
         makeEl('button', segBtnStyle(prefs.dockMode === 'composer'), {
@@ -5407,16 +6835,33 @@
               lastAppliedSyncTs = Date.now();
               gmSet(BG_IMAGE_KEY, '');
               gmSet(HEADER_IMAGE_KEY, '');
+              const curDusk = getFlowerCfg(prefs, 'duskRain');
+              const curMist = getFlowerCfg(prefs, 'morningMist');
+              if (curDusk.bgSource === 'custom' || curMist.bgSource === 'custom') {
+                prefs = normalizePrefs({
+                  ...prefs,
+                  flower: {
+                    duskRain: { ...curDusk, bgSource: curDusk.bgSource === 'custom' ? 'builtin' : curDusk.bgSource },
+                    morningMist: { ...curMist, bgSource: curMist.bgSource === 'custom' ? 'builtin' : curMist.bgSource }
+                  }
+                });
+                savePrefs(prefs);
+              }
               applyTheme();
             }
           })
         );
       } else {
+        const isFlower = isFlowerTheme(prefs.theme);
         const isTrpg = prefs.theme === 'tavern' || prefs.theme === 'paperbook';
-        const nextTheme = isTrpg
+        const nextTheme = isFlower
+          ? (prefs.theme === 'duskRain' ? THEMES.morningMist : THEMES.duskRain)
+          : isTrpg
           ? (prefs.theme === 'tavern' ? THEMES.paperbook : THEMES.tavern)
           : (prefs.theme === 'night' ? THEMES.sage : THEMES.night);
-        const quickLabel = isTrpg
+        const quickLabel = isFlower
+          ? (prefs.theme === 'duskRain' ? '切朝雾' : '切暮雨')
+          : isTrpg
           ? (prefs.theme === 'tavern' ? '切纸书' : '切酒馆')
           : (prefs.theme === 'night' ? '切奶油' : '切冷灰');
         footChildren.push(
@@ -5491,6 +6936,7 @@
           makeEl('span', 'background:transparent !important;', { text: `v${SCRIPT_VERSION}` })
         ]),
         themeList,
+        flowerSection,
         makeEl('div', secLabelStyle, null, [
           makeEl('span', 'background:transparent !important;', { text: 'IGS 短信气泡（随当前配色）' }),
           makeEl('span', 'background:transparent !important;', { text: prefs.smsBubble ? '自动弹出' : '未开启' })
@@ -5503,10 +6949,10 @@
         dialogueSeg,
         makeEl('div', secLabelStyle, null, [makeEl('span', 'background:transparent !important;', { text: '正文排版' })]),
         indentSeg,
-        makeEl('div', secLabelStyle, null, [makeEl('span', 'background:transparent !important;', { text: '装扮贴图（相册）' })]),
-        dressRow,
-        bgOpacityCard,
-        headerOpacityCard,
+        !isFlowerActive ? makeEl('div', secLabelStyle, null, [makeEl('span', 'background:transparent !important;', { text: '装扮贴图（相册）' })]) : null,
+        !isFlowerActive ? dressRow : null,
+        !isFlowerActive ? bgOpacityCard : null,
+        !isFlowerActive ? headerOpacityCard : null,
         makeEl('div', secLabelStyle, null, [makeEl('span', 'background:transparent !important;', { text: '工具栏形态' })]),
         dockSeg,
         dockPinSection,
@@ -5881,7 +7327,7 @@
     if (typeof GM_registerMenuCommand !== 'function') return;
 
     if (IS_TOP) {
-      GM_registerMenuCommand('轮换阅读皮肤（12 套）', () => {
+      GM_registerMenuCommand('轮换阅读皮肤（14 套）', () => {
         const order = Object.keys(THEMES);
         const nextId = order[(order.indexOf(prefs.theme) + 1) % order.length];
         updatePrefs({ enabled: true, theme: nextId });
@@ -5964,6 +7410,21 @@
       }
     });
 
+    for (const fThemeId of Object.keys(FLOWER_ASSETS)) {
+      for (const fOri of ['desktop', 'mobile']) {
+        const fKey = getFlowerBgCacheKey(fThemeId, fOri);
+        GM_addValueChangeListener(FLOWER_BG_CACHE_PREFIX + fKey, (_name, _oldVal, newVal) => {
+          const next = newVal || '';
+          if (next !== (flowerBgCache[fKey] || '')) {
+            flowerBgCache[fKey] = next;
+            if (prefs.enabled && prefs.theme === fThemeId && getFlowerOrient() === fOri) {
+              applyTheme({ preservePanel: true });
+            }
+          }
+        });
+      }
+    }
+
     GM_addValueChangeListener(DIAG_REQ_KEY, (_name, _oldVal, newVal) => {
       if (IS_TOP || !newVal) return;
       try {
@@ -5993,11 +7454,34 @@
     startQrDockObserver();
     setTimeout(() => {
       renderBgLayer();
+      renderFlowerFxLayer();
       startIframeThemeObserver();
       if (!IS_TOP) refreshDialogueHighlights();
       if (IS_TOP) renderSwitcherUI();
     }, 800);
   }, { once: true });
+
+  // 监听窗口横竖屏切换，花窗内置底图模式下平滑切换横竖屏高清底图（防抖 200ms）
+  if (!IS_MCP_APP_FRAME) {
+    let flowerOrientTimer = null;
+    const onFlowerOrientMaybeChange = () => {
+      if (flowerOrientTimer) clearTimeout(flowerOrientTimer);
+      flowerOrientTimer = setTimeout(() => {
+        flowerOrientTimer = null;
+        if (!prefs.enabled || !isFlowerTheme(prefs.theme)) return;
+        const nextOri = getFlowerOrient();
+        if (nextOri === lastFlowerOrient) return;
+        lastFlowerOrient = nextOri;
+        const fState = resolveFlowerBgState(prefs, THEMES[prefs.theme]);
+        if (fState.effectiveBgMode === 'builtin') {
+          if (!fState.imageDataUrl) ensureFlowerBgCached(prefs.theme, nextOri);
+          applyTheme({ preservePanel: true });
+        }
+      }, 200);
+    };
+    window.addEventListener('resize', onFlowerOrientMaybeChange, { passive: true });
+    window.addEventListener('orientationchange', onFlowerOrientMaybeChange, { passive: true });
+  }
 
   // 切标签页 / 切对话 / 手机切后台回来时自动重新拉齐最新配置并锁色，防切页回退变黑或卡旧色
   const onPageWake = (ev) => {
