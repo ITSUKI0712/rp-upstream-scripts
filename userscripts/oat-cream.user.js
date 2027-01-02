@@ -1,14 +1,15 @@
 // ==UserScript==
 // @name         Oat Cream Reader (燕麦鼠尾草阅读样式)
 // @namespace    https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60
-// @version      0.9.9.7
-// @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 羊皮手记 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑丝绒 / 草莓奶龙十套主题，支持 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、字号全局/仅对话切换、弹窗底色保护、装扮贴图自由透明度、台词高亮与 MCP 跑团面板联动
+// @version      0.9.9.8
+// @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 羊皮手记 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑丝绒 / 草莓奶龙十套主题，支持 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、全页字体切换（内置寒蝉全圆体与整段粘贴自定义字体）、字号全局/仅对话切换、弹窗底色保护、装扮贴图自由透明度、台词高亮与 MCP 跑团面板联动
 // @author       Custom Cream UI
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
 // @downloadURL  https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
 // @match        https://antigravity.google/*
 // @match        https://*.antigravity.google/*
 // @match        https://antigravity.google.com/*
+// @match        https://*.antigravity.google.com/*
 // @match        https://antigravity.static.usercontent.goog/*
 // @match        https://*.antigravity.static.usercontent.goog/*
 // @match        https://*.scf.usercontent.goog/*
@@ -27,7 +28,7 @@
 
   const IS_TOP = window.top === window.self;
   const IS_MCP_APP_FRAME = /\.scf\.usercontent\.goog$/i.test(location.host || '');
-  const SCRIPT_VERSION = '0.9.9.7';
+  const SCRIPT_VERSION = '0.9.9.8';
   const QR_DOCK_ID = 'agy-cream-qr-dock';
   const FRAME_ID = IS_TOP ? 'top' : `sub_${Math.random().toString(36).slice(2, 7)}`;
   const PAGE_WIN = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
@@ -40,8 +41,17 @@
   const PAPERBOOK_BG_KEY = 'agy_cream_paperbook_bg_v1';
   const PAPERBOOK_BG_URL = 'https://youshop.mutoyo.top/autoupload/mbc8m/20261129/ncIe/1086X1930/retouch_2026112918593093.jpg';
   const STYLE_ID = 'agy-cream-sage-style';
+  const FONT_LINK_ID = 'agy-cream-custom-font-link';
   const UI_HOST_ID = 'agy-cream-switcher-host';
   const BG_LAYER_ID = 'agy-cream-bg-layer';
+  const SYSTEM_FONT_STACK = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Segoe UI", system-ui, -apple-system, sans-serif';
+  const FONT_PRESETS = {
+    chillround: {
+      name: '寒蝉全圆体',
+      url: 'https://fontsapi.zeoseven.com/3/main/result.css',
+      family: '寒蝉全圆体'
+    }
+  };
 
   // =========================================================
   // 主题色板仓库（燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 羊皮手记 / 烛火酒馆）
@@ -461,6 +471,10 @@
     paragraphIndent: false,     // 全局正文首行缩进 2em（全部皮肤通用）
     fontSize: 12.5,
     fontScope: 'global',        // 'global' (全局) | 'chat' (仅对话)
+    fontPreset: 'system',       // 'system' (默认) | 'chillround' (寒蝉全圆体) | 'custom' (自定义)
+    customFontSnippet: '',      // 用户直接粘贴的整段字体引入代码
+    customFontUrl: '',          // 自动解析出的在线字体样式表链接
+    customFontFamily: '',       // 自动解析出的字体名称
     fontWeight: 400,            // 字重（300 细 / 400 标准 / 500 中等 / 600 偏粗）
     lineHeight: 1.78,           // 行距（1.65 / 1.78 / 1.92 / 2.08）
     paragraphGap: 0.75,         // 段距 em（0.45 / 0.75 / 1.05 / 1.4）
@@ -503,6 +517,116 @@
     } catch { /* ignore */ }
   }
 
+  function sanitizeFontFamilyName(raw) {
+    return String(raw || '')
+      .replace(/["'\\;{}\r\n<>]/g, '')
+      .trim()
+      .slice(0, 80);
+  }
+
+  function sanitizeFontCssUrl(raw) {
+    const val = String(raw || '').trim().replace(/^["']|["']$/g, '').trim();
+    if (!val) return '';
+    try {
+      const u = new URL(val);
+      if (u.protocol === 'https:' || u.protocol === 'http:') return u.href;
+    } catch { /* ignore */ }
+    return '';
+  }
+
+  function parseCustomFontSnippet(rawText) {
+    const text = String(rawText || '').trim();
+    if (!text) return { url: '', family: '', ok: false };
+
+    let url = '';
+    const importMatch = text.match(/@import\s+(?:url\(\s*["']?([^"')]+)["']?\s*\)|["']([^"']+)["'])/i);
+    if (importMatch) {
+      url = sanitizeFontCssUrl(importMatch[1] || importMatch[2] || '');
+    }
+    if (!url) {
+      const hrefMatch = text.match(/href\s*=\s*["']([^"']+)["']/i);
+      if (hrefMatch) url = sanitizeFontCssUrl(hrefMatch[1]);
+    }
+    if (!url) {
+      const plainUrlMatch = text.match(/https?:\/\/[^\s"'<>()]+/i);
+      if (plainUrlMatch) url = sanitizeFontCssUrl(plainUrlMatch[0].replace(/[;.,]+$/, ''));
+    }
+
+    let family = '';
+    const genericFamilies = new Set(['sans-serif', 'serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace', 'inherit', 'initial', 'unset', 'revert']);
+    const famRegex = /font-family\s*:\s*([^;}\r\n]+)/ig;
+    let m;
+    while ((m = famRegex.exec(text)) !== null) {
+      const parts = m[1].split(',').map((s) => sanitizeFontFamilyName(s.replace(/!important/ig, ''))).filter(Boolean);
+      const picked = parts.find((p) => !genericFamilies.has(p.toLowerCase()));
+      if (picked) {
+        family = picked;
+        break;
+      }
+    }
+    if (!family && !url && !text.includes('\n') && text.length <= 48 && !/[{}:/;<>]/.test(text)) {
+      family = sanitizeFontFamilyName(text);
+    }
+
+    return {
+      url,
+      family,
+      ok: Boolean(url || family)
+    };
+  }
+
+  function resolveActiveFont(p) {
+    const presetKey = p && p.fontPreset ? p.fontPreset : 'system';
+    if (presetKey === 'chillround') {
+      const cfg = FONT_PRESETS.chillround;
+      return {
+        url: cfg.url,
+        family: cfg.family,
+        label: cfg.name,
+        stack: `"${cfg.family}", ${SYSTEM_FONT_STACK}`
+      };
+    }
+    if (presetKey === 'custom') {
+      const url = sanitizeFontCssUrl(p.customFontUrl);
+      const family = sanitizeFontFamilyName(p.customFontFamily);
+      return {
+        url,
+        family,
+        label: family || (url ? '自定义字体' : '未设置'),
+        stack: family ? `"${family}", ${SYSTEM_FONT_STACK}` : SYSTEM_FONT_STACK
+      };
+    }
+    return {
+      url: '',
+      family: '',
+      label: '默认',
+      stack: SYSTEM_FONT_STACK
+    };
+  }
+
+  function syncCustomFontLink() {
+    if (IS_MCP_APP_FRAME) return;
+    const parent = document.head || document.documentElement;
+    if (!parent) return;
+    const existing = document.getElementById(FONT_LINK_ID);
+    const active = prefs.enabled ? resolveActiveFont(prefs) : { url: '' };
+    if (!active.url) {
+      if (existing) existing.remove();
+      return;
+    }
+    if (existing) {
+      if (existing.getAttribute('href') !== active.url) {
+        existing.setAttribute('href', active.url);
+      }
+      return;
+    }
+    const link = document.createElement('link');
+    link.id = FONT_LINK_ID;
+    link.rel = 'stylesheet';
+    link.href = active.url;
+    parent.appendChild(link);
+  }
+
   function normalizePrefs(raw) {
     try {
       const parsed = typeof raw === 'string' ? JSON.parse(raw) : (raw && typeof raw === 'object' ? raw : {});
@@ -536,6 +660,15 @@
       if (typeof merged.fontSize !== 'number' || !Number.isFinite(merged.fontSize)) merged.fontSize = DEFAULT_PREFS.fontSize;
       merged.fontSize = Math.round(Math.max(9, Math.min(32, merged.fontSize)) * 10) / 10;
       if (!['global', 'chat'].includes(merged.fontScope)) merged.fontScope = DEFAULT_PREFS.fontScope;
+      if (!['system', 'chillround', 'custom'].includes(merged.fontPreset)) merged.fontPreset = DEFAULT_PREFS.fontPreset;
+      merged.customFontSnippet = typeof merged.customFontSnippet === 'string' ? merged.customFontSnippet.slice(0, 2000) : '';
+      merged.customFontUrl = sanitizeFontCssUrl(merged.customFontUrl);
+      merged.customFontFamily = sanitizeFontFamilyName(merged.customFontFamily);
+      if (merged.customFontSnippet && !merged.customFontUrl && !merged.customFontFamily) {
+        const parsedFont = parseCustomFontSnippet(merged.customFontSnippet);
+        merged.customFontUrl = parsedFont.url;
+        merged.customFontFamily = parsedFont.family;
+      }
       if (typeof merged.fontWeight !== 'number' || !Number.isFinite(merged.fontWeight) || merged.fontWeight < 100 || merged.fontWeight > 900) merged.fontWeight = DEFAULT_PREFS.fontWeight;
       if (typeof merged.lineHeight !== 'number' || !Number.isFinite(merged.lineHeight)) merged.lineHeight = DEFAULT_PREFS.lineHeight;
       if (typeof merged.paragraphGap !== 'number' || !Number.isFinite(merged.paragraphGap)) merged.paragraphGap = DEFAULT_PREFS.paragraphGap;
@@ -1541,7 +1674,12 @@
         --cream-strong-weight: ${Math.min(800, Math.max(600, p.fontWeight + 200))};
         --cream-line-height: ${p.lineHeight};
         --cream-para-gap: ${p.paragraphGap}em;
-        --cream-font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
+        --cream-font-family: ${resolveActiveFont(p).stack};
+        ${resolveActiveFont(p).family ? `
+        --font-sans: var(--cream-font-family) !important;
+        --mat-sys-plain-font: var(--cream-font-family) !important;
+        --mat-sys-brand-font: var(--cream-font-family) !important;
+        ` : ''}
 
         /* --- Antigravity iframe 原生核心变量 --- */
         --background: ${(!IS_MCP_APP_FRAME && hasEffectiveBg) ? 'transparent' : t.canvas} !important;
@@ -1627,6 +1765,24 @@
         -webkit-font-smoothing: antialiased !important;
         transition: background-color 0.22s ease, color 0.22s ease;
       }
+
+      ${resolveActiveFont(p).family ? `
+      /* 全页面统一切换所选字体，同时保护原生图标字体与等宽代码字体 */
+      body, ga-root, .app-container, button, input, textarea, select,
+      [data-markdown-root], [data-markdown-scope], .prose, [class*="markdown" i],
+      [data-testid="agent-response"], [data-testid="agent-message-bubble"],
+      [data-testid="planner-response-text"], [data-testid="user-message-content"],
+      [data-testid="user-message-bubble"], [contenteditable="true"],
+      [role="dialog"], [role="menu"], [role="listbox"] {
+        font-family: var(--cream-font-family) !important;
+      }
+      mat-icon, .mat-icon, .material-icons, [class*="material-symbols"] {
+        font-family: "Material Symbols Outlined", "Material Symbols Rounded", "Material Icons", "Google Symbols" !important;
+      }
+      code, pre, kbd, samp, .font-mono, [class*="font-mono"] {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+      }
+      ` : ''}
 
       .app-container header,
       .app-container [role="banner"] {
@@ -3287,6 +3443,7 @@
         // 原生消息已直达 MCP App 内部，只需同步本地锁色与最新缓存，不再二次 postMessage 重绘
         const t = THEMES[prefs.theme] || THEMES.sage;
         ensureMeta();
+    syncCustomFontLink();
         if (document.documentElement) {
           document.documentElement.style.setProperty('color-scheme', prefs.enabled ? (t.mode === 'dark' ? 'only dark' : 'only light') : 'normal', 'important');
           document.documentElement.style.setProperty('forced-color-adjust', 'none', 'important');
@@ -3943,6 +4100,7 @@
     if (IS_MCP_APP_FRAME) {
       // MCP App 沙箱子域名专用轻桥接：绝不注入工作台样式污染小手机/骰盘，仅在首帧锁色并直推主题包
       ensureMeta();
+    syncCustomFontLink();
       const t = THEMES[prefs.theme] || THEMES.sage;
       if (document.documentElement) {
         document.documentElement.style.setProperty('color-scheme', prefs.enabled ? (t.mode === 'dark' ? 'only dark' : 'only light') : 'normal', 'important');
@@ -3973,6 +4131,7 @@
     }
 
     ensureMeta();
+    syncCustomFontLink();
     if (prefs.enabled && prefs.theme === 'paperbook' && !paperbookBg) {
       ensurePaperbookBgCached();
     }
@@ -4884,6 +5043,133 @@
         sizeCustomRow
       ]);
 
+      const activeFontInfo = resolveActiveFont(prefs);
+      const fontPresetSeg = makeEl('div', `display:grid !important;grid-template-columns:repeat(3,1fr) !important;gap:3px !important;background:${t.sidebarMuted} !important;padding:2px !important;border-radius:8px !important;`, null, [
+        ['system', '默认'],
+        ['chillround', '寒蝉全圆体'],
+        ['custom', '自定义']
+      ].map(([key, label]) =>
+        makeEl('button', segBtnStyle((prefs.fontPreset || 'system') === key), {
+          type: 'button',
+          text: label,
+          onclick: () => updatePrefs({ fontPreset: key })
+        })
+      ));
+
+      let fontCustomBox = null;
+      if ((prefs.fontPreset || 'system') === 'custom') {
+        const fontStatusEl = makeEl('div', `font-size:9px !important;line-height:1.35 !important;color:${t.textMuted} !important;background:transparent !important;padding:0 2px !important;`, {
+          text: prefs.customFontFamily
+            ? `已识别：${prefs.customFontFamily}${prefs.customFontUrl ? '' : '（本地字体）'}`
+            : (prefs.customFontUrl ? '已识别链接，可补充字体名' : '直接粘贴完整字体代码，自动提取链接与字体名')
+        });
+
+        const fontSnippetInput = makeEl('textarea', [
+          'width:100% !important',
+          'min-height:62px !important',
+          'max-height:110px !important',
+          'resize:vertical !important',
+          'border:none !important',
+          'outline:none !important',
+          'border-radius:9px !important',
+          `background:${t.sidebarMuted} !important`,
+          `color:${t.text} !important`,
+          `font-family:${fontStack} !important`,
+          'font-size:10px !important',
+          'line-height:1.4 !important',
+          'padding:6px 8px !important',
+          'box-sizing:border-box !important'
+        ].join(';'), {
+          rows: '3',
+          placeholder: '直接粘贴 @import url(...) 与 font-family 整段代码'
+        });
+        fontSnippetInput.value = prefs.customFontSnippet || '';
+
+        const applySnippet = (rawVal, keepOpen) => {
+          const parsed = parseCustomFontSnippet(rawVal);
+          if (!parsed.ok) {
+            fontStatusEl.textContent = '未识别到链接或字体名，请粘贴完整字体代码';
+            return;
+          }
+          fontStatusEl.textContent = parsed.family
+            ? `已识别：${parsed.family}${parsed.url ? '' : '（本地字体）'}`
+            : '已识别链接，可补充字体名';
+          updatePrefs({
+            fontPreset: 'custom',
+            customFontSnippet: String(rawVal || '').trim(),
+            customFontUrl: parsed.url,
+            customFontFamily: parsed.family
+          }, keepOpen ? { preservePanel: true } : null);
+        };
+
+        fontSnippetInput.addEventListener('click', (e) => e.stopPropagation());
+        fontSnippetInput.addEventListener('keydown', (e) => e.stopPropagation());
+        fontSnippetInput.addEventListener('input', () => {
+          const parsed = parseCustomFontSnippet(fontSnippetInput.value);
+          if (!fontSnippetInput.value.trim()) {
+            fontStatusEl.textContent = '直接粘贴完整字体代码，自动提取链接与字体名';
+          } else if (parsed.ok) {
+            fontStatusEl.textContent = parsed.family
+              ? `已识别：${parsed.family}（点「应用」生效）`
+              : '已识别链接（点「应用」生效）';
+          } else {
+            fontStatusEl.textContent = '未识别到链接或字体名，请粘贴完整字体代码';
+          }
+        });
+        fontSnippetInput.addEventListener('paste', () => {
+          setTimeout(() => {
+            const parsed = parseCustomFontSnippet(fontSnippetInput.value);
+            if (parsed.ok) applySnippet(fontSnippetInput.value, true);
+          }, 20);
+        });
+
+        const fontActionRow = makeEl('div', 'display:flex !important;align-items:center !important;gap:4px !important;background:transparent !important;', null, [
+          makeEl('button', [
+            'flex:1 !important',
+            'border:none !important',
+            'border-radius:999px !important',
+            `background:${t.accentSoft} !important`,
+            `color:${t.text} !important`,
+            `font-family:${fontStack} !important`,
+            'font-size:9.5px !important',
+            'font-weight:600 !important',
+            'padding:4px 10px !important',
+            'cursor:pointer !important'
+          ].join(';'), {
+            type: 'button',
+            text: '应用',
+            onclick: () => applySnippet(fontSnippetInput.value, false)
+          }),
+          makeEl('button', [
+            'border:none !important',
+            'border-radius:999px !important',
+            `background:${t.sidebarMuted} !important`,
+            `color:${t.textSub} !important`,
+            `font-family:${fontStack} !important`,
+            'font-size:9.5px !important',
+            'padding:4px 10px !important',
+            'cursor:pointer !important'
+          ].join(';'), {
+            type: 'button',
+            text: '清空',
+            onclick: () => {
+              fontSnippetInput.value = '';
+              updatePrefs({
+                customFontSnippet: '',
+                customFontUrl: '',
+                customFontFamily: ''
+              });
+            }
+          })
+        ]);
+
+        fontCustomBox = makeEl('div', 'display:flex !important;flex-direction:column !important;gap:4px !important;background:transparent !important;', null, [
+          fontSnippetInput,
+          fontStatusEl,
+          fontActionRow
+        ]);
+      }
+
       const fontScopeSeg = makeEl('div', `display:grid !important;grid-template-columns:1fr 1fr !important;gap:3px !important;background:${t.sidebarMuted} !important;padding:2px !important;border-radius:8px !important;`, null, [
         ['global', '全局'],
         ['chat', '仅对话']
@@ -5067,6 +5353,12 @@
         dockPinSection,
         makeEl('div', secLabelStyle, null, [makeEl('span', 'background:transparent !important;', { text: '输入框' })]),
         composerSeg,
+        makeEl('div', secLabelStyle, null, [
+          makeEl('span', 'background:transparent !important;', { text: '字体' }),
+          makeEl('span', 'background:transparent !important;', { text: activeFontInfo.label })
+        ]),
+        fontPresetSeg,
+        fontCustomBox,
         makeEl('div', secLabelStyle, null, [
           makeEl('span', 'background:transparent !important;', { text: '字号' }),
           makeEl('span', 'background:transparent !important;', { text: `${prefs.fontSize}px` })
@@ -5353,6 +5645,7 @@
           head.appendChild(el);
         }
         ensureMeta();
+    syncCustomFontLink();
         if (IS_TOP && prefs.showFab && !document.getElementById(UI_HOST_ID)) {
           renderSwitcherUI();
         }
