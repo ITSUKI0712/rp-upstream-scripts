@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Oat Cream Reader (燕麦鼠尾草阅读样式)
 // @namespace    https://gist.github.com/Anyno001/57d299c690dca93dd410b5dc75b1fe60
-// @version      0.9.9.8
-// @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 羊皮手记 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑丝绒 / 草莓奶龙十套主题，支持 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、全页字体切换（内置寒蝉全圆体与整段粘贴自定义字体）、字号全局/仅对话切换、弹窗底色保护、装扮贴图自由透明度、台词高亮与 MCP 跑团面板联动
+// @version      0.9.9.9
+// @description  燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 纸书 / 暖暖奶茶 / 烛火酒馆 / 小浣熊 / 西柚气泡 / 黑粉回响 / 草莓奶龙 / 山间晚雾 / 小林一茶十二套主题，支持 IGS 短信气泡皮肤、酒馆 QR 风输入框统一工具栏、实体纸书排版、全页字体切换（内置寒蝉全圆体与整段粘贴自定义字体）、字号全局/仅对话切换、弹窗底色保护、装扮贴图自由透明度、台词高亮与 MCP 跑团面板联动
 // @author       Custom Cream UI
 // @updateURL    https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
 // @downloadURL  https://raw.githubusercontent.com/ITSUKI0712/rp-upstream-scripts/main/userscripts/oat-cream.user.js
@@ -28,7 +28,7 @@
 
   const IS_TOP = window.top === window.self;
   const IS_MCP_APP_FRAME = /\.scf\.usercontent\.goog$/i.test(location.host || '');
-  const SCRIPT_VERSION = '0.9.9.8';
+  const SCRIPT_VERSION = '0.9.9.9';
   const QR_DOCK_ID = 'agy-cream-qr-dock';
   const FRAME_ID = IS_TOP ? 'top' : `sub_${Math.random().toString(36).slice(2, 7)}`;
   const PAGE_WIN = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
@@ -54,7 +54,7 @@
   };
 
   // =========================================================
-  // 主题色板仓库（燕麦鼠尾草 / 雾夜冷灰 / 少女乌托邦 / 羊皮手记 / 烛火酒馆）
+  // 主题色板仓库（十二套主题）
   // =========================================================
   const THEMES = {
     sage: {
@@ -217,45 +217,46 @@
       lace: false,
       trpgDecor: 'paperbook'
     },
-    parchment: {
-      id: 'parchment',
-      name: '羊皮手记',
-      iconType: 'd20',
+    milktea: {
+      id: 'milktea',
+      name: '暖暖奶茶',
+      iconType: 'cup',
       mode: 'light',
-      swatch: '#F3EAD8',
-      dot: '#9E4735',
-      canvas: '#F3EAD8',
-      canvasRgb: '243, 234, 216',
-      sidebar: '#EAE0CB',
-      popover: '#F9F4E8',
-      preBg: '#EBE1CD',
-      oat: '#E7DAC2',
-      oatDeep: '#DDD0B5',
-      inputMatte: 'rgba(222, 207, 180, 0.56)',
-      inputMatteFocus: 'rgba(222, 207, 180, 0.80)',
-      codeBg: 'rgba(136, 106, 68, 0.12)',
-      text: '#352B23',
-      strong: '#231B15',
-      textSub: '#7E6D5A',
-      textMuted: '#A4937D',
-      accent: '#9E4735',
-      accentText: '#FDF9F2',
-      accentSoft: 'rgba(158, 71, 53, 0.14)',
-      sidebarSec: 'rgba(138, 108, 72, 0.11)',
-      sidebarMuted: 'rgba(138, 108, 72, 0.06)',
-      hairline: 'rgba(138, 108, 72, 0.16)',
-      hairlineStrong: 'rgba(138, 108, 72, 0.28)',
-      scrim: 'rgba(48, 36, 24, 0.26)',
-      grainOpacity: '0.034',
-      panelBg: 'rgba(249, 244, 232, 0.95)',
-      panelShadow: '0 8px 26px rgba(72, 52, 30, 0.14)',
-      dialogue: '#963B27',
-      dialogueQuote: 'rgba(150, 59, 39, 0.60)',
-      dialogueAlt: '#6E4B7C',
-      dialogueAltQuote: 'rgba(110, 75, 124, 0.58)',
+      swatch: '#FEF4F3',
+      dot: '#D46464',
+      canvas: '#FEF4F3',
+      canvasRgb: '254, 244, 243',
+      sidebar: '#FDECEC',
+      popover: '#FFF9F8',
+      preBg: '#F9E6E5',
+      oat: '#F8E3E2',
+      oatDeep: '#F2D6D5',
+      inputMatte: 'rgba(251, 232, 231, 0.80)',
+      inputMatteFocus: 'rgba(255, 248, 248, 0.94)',
+      codeBg: 'rgba(212, 100, 100, 0.11)',
+      text: '#481F22',
+      strong: '#331517',
+      textSub: '#8A5C5F',
+      textMuted: '#B58688',
+      accent: '#D46464',
+      accentText: '#FFFFFF',
+      accentSoft: 'rgba(212, 100, 100, 0.15)',
+      sidebarSec: 'rgba(138, 92, 95, 0.10)',
+      sidebarMuted: 'rgba(138, 92, 95, 0.065)',
+      hairline: 'rgba(138, 92, 95, 0.13)',
+      hairlineStrong: 'rgba(212, 100, 100, 0.28)',
+      scrim: 'rgba(72, 31, 34, 0.22)',
+      grainOpacity: '0.018',
+      panelBg: 'rgba(255, 249, 248, 0.96)',
+      panelShadow: '0 10px 26px rgba(120, 56, 58, 0.12)',
+      dialogue: '#C45357',
+      dialogueQuote: 'rgba(196, 83, 87, 0.58)',
+      dialogueAlt: '#986472',
+      dialogueAltQuote: 'rgba(152, 100, 114, 0.54)',
+      ambient: 'radial-gradient(ellipse 90% 150px at 50% 0%, rgba(221, 127, 127, 0.10), rgba(254, 244, 243, 0) 76%)',
       stripes: false,
       lace: false,
-      trpgDecor: 'parchment'
+      trpgDecor: ''
     },
     tavern: {
       id: 'tavern',
@@ -377,42 +378,43 @@
       lace: false,
       trpgDecor: ''
     },
-    velvet: {
-      id: 'velvet',
-      name: '黑丝绒',
-      iconType: 'velvet',
+    echoPink: {
+      id: 'echoPink',
+      name: '黑粉回响',
+      iconType: 'echo',
       mode: 'dark',
-      swatch: '#151319',
-      dot: '#C94A6A',
-      canvas: '#141218',
-      canvasRgb: '20, 18, 24',
-      sidebar: '#100E13',
-      popover: '#1D1A22',
-      preBg: '#19161E',
-      oat: '#201C26',
-      oatDeep: '#2A2532',
-      inputMatte: 'rgba(34, 29, 41, 0.82)',
-      inputMatteFocus: 'rgba(44, 38, 52, 0.94)',
-      codeBg: 'rgba(201, 74, 106, 0.13)',
-      text: '#E4DFEA',
-      strong: '#F4F0F8',
-      textSub: '#988FA3',
-      textMuted: '#6D6478',
-      accent: '#C94A6A',
-      accentText: '#FFF8FA',
-      accentSoft: 'rgba(201, 74, 106, 0.20)',
-      sidebarSec: 'rgba(201, 74, 106, 0.11)',
-      sidebarMuted: 'rgba(201, 74, 106, 0.055)',
-      hairline: 'rgba(228, 223, 234, 0.10)',
-      hairlineStrong: 'rgba(201, 74, 106, 0.28)',
-      scrim: 'rgba(6, 5, 8, 0.62)',
-      grainOpacity: '0.025',
-      panelBg: 'rgba(27, 24, 32, 0.96)',
-      panelShadow: '0 12px 32px rgba(0, 0, 0, 0.54)',
-      dialogue: '#EB7592',
-      dialogueQuote: 'rgba(235, 117, 146, 0.60)',
-      dialogueAlt: '#B69CE2',
-      dialogueAltQuote: 'rgba(182, 156, 226, 0.58)',
+      swatch: '#1F1F1F',
+      dot: '#FF89B3',
+      canvas: '#1F1F1F',
+      canvasRgb: '31, 31, 31',
+      sidebar: '#191919',
+      popover: '#282828',
+      preBg: '#252525',
+      oat: '#2E2B2D',
+      oatDeep: '#393638',
+      inputMatte: 'rgba(44, 41, 43, 0.84)',
+      inputMatteFocus: 'rgba(54, 49, 52, 0.94)',
+      codeBg: 'rgba(255, 137, 179, 0.14)',
+      text: '#DBDBD6',
+      strong: '#F3F1ED',
+      textSub: '#9D9D9D',
+      textMuted: '#7B7579',
+      accent: '#FF89B3',
+      accentText: '#23161B',
+      accentSoft: 'rgba(255, 137, 179, 0.18)',
+      sidebarSec: 'rgba(255, 137, 179, 0.10)',
+      sidebarMuted: 'rgba(255, 255, 255, 0.045)',
+      hairline: 'rgba(219, 219, 214, 0.09)',
+      hairlineStrong: 'rgba(255, 137, 179, 0.30)',
+      scrim: 'rgba(10, 10, 10, 0.60)',
+      grainOpacity: '0.022',
+      panelBg: 'rgba(38, 36, 38, 0.95)',
+      panelShadow: '0 12px 30px rgba(0, 0, 0, 0.46)',
+      dialogue: '#FF9BC0',
+      dialogueQuote: 'rgba(255, 155, 192, 0.62)',
+      dialogueAlt: '#D6B0BC',
+      dialogueAltQuote: 'rgba(214, 176, 188, 0.58)',
+      ambient: 'radial-gradient(ellipse 85% 160px at 50% 0%, rgba(255, 137, 179, 0.07), rgba(31, 31, 31, 0) 76%)',
       stripes: false,
       lace: false,
       trpgDecor: ''
@@ -456,12 +458,99 @@
       stripes: 'strawberry',
       lace: 'strawberry',
       trpgDecor: ''
+    },
+    eveningmist: {
+      id: 'eveningmist',
+      name: '山间晚雾',
+      iconType: 'mist',
+      mode: 'dark',
+      swatch: '#1B1F26',
+      dot: '#99AECC',
+      canvas: '#1B1F26',
+      canvasRgb: '27, 31, 38',
+      sidebar: '#161A20',
+      popover: '#242933',
+      preBg: '#20252E',
+      oat: '#262D38',
+      oatDeep: '#2F3846',
+      inputMatte: 'rgba(38, 45, 56, 0.80)',
+      inputMatteFocus: 'rgba(47, 56, 70, 0.92)',
+      codeBg: 'rgba(153, 174, 204, 0.14)',
+      text: '#DBDBD6',
+      strong: '#EDF2F8',
+      textSub: '#9DA4AF',
+      textMuted: '#6E7785',
+      accent: '#99AECC',
+      accentText: '#151A22',
+      accentSoft: 'rgba(153, 174, 204, 0.19)',
+      sidebarSec: 'rgba(153, 174, 204, 0.10)',
+      sidebarMuted: 'rgba(191, 204, 223, 0.055)',
+      hairline: 'rgba(191, 204, 223, 0.10)',
+      hairlineStrong: 'rgba(153, 174, 204, 0.28)',
+      scrim: 'rgba(10, 12, 18, 0.58)',
+      grainOpacity: '0.022',
+      panelBg: 'rgba(32, 37, 46, 0.95)',
+      panelShadow: '0 12px 30px rgba(0, 0, 0, 0.44)',
+      dialogue: '#B5C7E2',
+      dialogueQuote: 'rgba(181, 199, 226, 0.60)',
+      dialogueAlt: '#9CB8B4',
+      dialogueAltQuote: 'rgba(156, 184, 180, 0.56)',
+      ambient: 'radial-gradient(ellipse 92% 180px at 50% 0%, rgba(153, 174, 204, 0.11), rgba(27, 31, 38, 0) 78%)',
+      stripes: false,
+      lace: false,
+      trpgDecor: ''
+    },
+    issa: {
+      id: 'issa',
+      name: '小林一茶',
+      iconType: 'tea',
+      mode: 'light',
+      swatch: '#F3F0EB',
+      dot: '#6B705C',
+      canvas: '#F3F0EB',
+      canvasRgb: '243, 240, 235',
+      sidebar: '#EBE7E0',
+      popover: '#F8F6F2',
+      preBg: '#F0EDE6',
+      oat: '#EBE7E0',
+      oatDeep: '#E2DDD4',
+      inputMatte: 'rgba(235, 231, 224, 0.78)',
+      inputMatteFocus: 'rgba(248, 246, 242, 0.94)',
+      codeBg: 'rgba(107, 112, 92, 0.11)',
+      text: '#3A3632',
+      strong: '#282522',
+      textSub: '#7E786C',
+      textMuted: '#A5A098',
+      accent: '#6B705C',
+      accentText: '#F9F8F5',
+      accentSoft: 'rgba(107, 112, 92, 0.16)',
+      sidebarSec: 'rgba(107, 112, 92, 0.10)',
+      sidebarMuted: 'rgba(107, 112, 92, 0.065)',
+      hairline: 'rgba(126, 120, 108, 0.13)',
+      hairlineStrong: 'rgba(107, 112, 92, 0.28)',
+      scrim: 'rgba(58, 54, 50, 0.22)',
+      grainOpacity: '0.020',
+      panelBg: 'rgba(248, 246, 242, 0.96)',
+      panelShadow: '0 10px 26px rgba(64, 62, 54, 0.11)',
+      dialogue: '#525C47',
+      dialogueQuote: 'rgba(82, 92, 71, 0.58)',
+      dialogueAlt: '#637872',
+      dialogueAltQuote: 'rgba(99, 120, 114, 0.56)',
+      ambient: 'radial-gradient(ellipse 90% 150px at 50% 0%, rgba(107, 112, 92, 0.065), rgba(243, 240, 235, 0) 76%)',
+      stripes: false,
+      lace: false,
+      trpgDecor: ''
     }
+  };
+
+  const LEGACY_THEME_MAP = {
+    velvet: 'echoPink',
+    parchment: 'milktea'
   };
 
   const DEFAULT_PREFS = {
     enabled: true,
-    theme: 'sage',              // 'sage' | 'night' | 'utopia' | 'paperbook' | 'parchment' | 'tavern'
+    theme: 'sage',              // 十二套主题 ID
     smsBubble: false,           // IGS 短信气泡皮肤（复用当前已有配色，一段话一个气泡自动逐条弹出）
     smsSfx: 'cute',             // 'cute' | 'water' | 'soft' | 'chime' | 'tap' | 'off'
     smsSpeed: 'medium',         // 'fast' | 'medium' | 'slow'
@@ -631,6 +720,7 @@
     try {
       const parsed = typeof raw === 'string' ? JSON.parse(raw) : (raw && typeof raw === 'object' ? raw : {});
       const merged = { ...DEFAULT_PREFS, ...parsed };
+      if (LEGACY_THEME_MAP[merged.theme]) merged.theme = LEGACY_THEME_MAP[merged.theme];
       if (!THEMES[merged.theme]) merged.theme = 'sage';
       merged.smsBubble = !!merged.smsBubble;
       if (!['cute', 'water', 'soft', 'chime', 'tap', 'off'].includes(merged.smsSfx)) merged.smsSfx = 'cute';
@@ -796,10 +886,9 @@
     }
   }
 
-  // 少女乌托邦淡蓝蕾丝花边 & 羊皮手记古典卷轴细纹 SVG DataURL（纯几何矢量，零外链）
+  // 少女乌托邦淡蓝蕾丝花边 & 小浣熊 / 草莓奶龙装饰 SVG DataURL（纯几何矢量，零外链）
   const UTOPIA_LACE_SVG = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='9' viewBox='0 0 36 9'%3E%3Cpath d='M0 0 Q9 8.5 18 0 Q27 8.5 36 0' fill='none' stroke='%2384A9DC' stroke-opacity='0.34' stroke-width='1.1'/%3E%3Ccircle cx='9' cy='4.2' r='1.1' fill='%23E7B8C8' fill-opacity='0.55'/%3E%3Ccircle cx='27' cy='4.2' r='1.1' fill='%23A8C3EC' fill-opacity='0.55'/%3E%3C/svg%3E\")";
   const RACCOON_LACE_SVG = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='11' viewBox='0 0 44 11'%3E%3Cpath d='M0 0 Q11 9.5 22 0 Q33 9.5 44 0' fill='none' stroke='%232D3138' stroke-opacity='0.24' stroke-width='1.1'/%3E%3Ccircle cx='11' cy='5.6' r='1.15' fill='%232D3138' fill-opacity='0.38'/%3E%3Ccircle cx='9.3' cy='3.6' r='0.55' fill='%232D3138' fill-opacity='0.38'/%3E%3Ccircle cx='11' cy='3.1' r='0.55' fill='%232D3138' fill-opacity='0.38'/%3E%3Ccircle cx='12.7' cy='3.6' r='0.55' fill='%232D3138' fill-opacity='0.38'/%3E%3Ccircle cx='33' cy='4.4' r='1.05' fill='%237B5EA7' fill-opacity='0.52'/%3E%3Ccircle cx='31.6' cy='5.6' r='0.85' fill='%237B5EA7' fill-opacity='0.44'/%3E%3Ccircle cx='34.4' cy='5.6' r='0.85' fill='%237B5EA7' fill-opacity='0.44'/%3E%3C/svg%3E\")";
-  const PARCHMENT_FILIGREE_SVG = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='8' viewBox='0 0 48 8'%3E%3Cpath d='M0 4 H18 M30 4 H48' stroke='%239E7C4E' stroke-opacity='0.30' stroke-width='0.9'/%3E%3Cpath d='M24 1.3 L27.3 4 L24 6.7 L20.7 4 Z' fill='none' stroke='%239E7C4E' stroke-opacity='0.46' stroke-width='0.9'/%3E%3Ccircle cx='24' cy='4' r='0.95' fill='%239E4735' fill-opacity='0.55'/%3E%3C/svg%3E\")";
   const STRAWBERRY_LACE_SVG = `url("data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="24" viewBox="0 0 144 24">` +
     `<path d="M0 1 C5 7.2 19 7.2 24 1 C29 7.2 43 7.2 48 1 C53 7.2 67 7.2 72 1 C77 7.2 91 7.2 96 1 C101 7.2 115 7.2 120 1 C125 7.2 139 7.2 144 1" fill="#FFF9FA" fill-opacity="0.56" stroke="#CB929D" stroke-opacity="0.38" stroke-width="0.95"/>` +
@@ -1051,7 +1140,18 @@
       `
       : '';
 
-    // 跑团与纸书主题专属克制氛围装饰（纸书黄页实体排版 / 羊皮手记古典卷轴细纹 / 烛火酒馆顶部炉火微光晕）
+    // 顶部极轻径向氛围晕（有自定义壁纸时自动让位给壁纸）
+    const ambientDecorCSS = (!hasBgImg && t.ambient)
+      ? `
+        html, body, [class*="bg-shell"], [class*="bg-background"] {
+          background-color: ${t.canvas} !important;
+          background-image: ${t.ambient} !important;
+          background-attachment: fixed !important;
+        }
+      `
+      : '';
+
+    // 跑团与纸书主题专属克制氛围装饰（纸书黄页实体排版 / 烛火酒馆顶部炉火微光晕）
     const trpgDecorCSS = t.trpgDecor === 'paperbook'
       ? `
         /* 仿纸质书正文排版（移植自 纸书·无书脊黄，行距/段距跟随面板调节） */
@@ -1112,46 +1212,6 @@
         }
         /* 纸书沉浸隐藏滚动条 */
         ::-webkit-scrollbar { width: 0 !important; height: 0 !important; display: none !important; }
-      `
-      : t.trpgDecor === 'parchment'
-      ? `
-        ${!hasBgImg ? `
-        html, body, [class*="bg-shell"], [class*="bg-background"] {
-          background-color: ${t.canvas} !important;
-          background-image: linear-gradient(
-            180deg,
-            rgba(180, 146, 98, 0.11) 0px,
-            rgba(243, 234, 216, 0) 96px
-          ) !important;
-          background-attachment: fixed !important;
-        }
-        ` : ''}
-        .app-container header::after,
-        .app-container [role="banner"]::after,
-        body.theme-standalone::after {
-          content: "";
-          position: fixed;
-          top: ${IS_TOP ? '48px' : '0px'};
-          left: 0;
-          right: 0;
-          height: 8px;
-          pointer-events: none;
-          z-index: 20;
-          background-image: ${PARCHMENT_FILIGREE_SVG};
-          background-repeat: repeat-x;
-          background-position: top center;
-          opacity: 0.85;
-        }
-        blockquote {
-          background: rgba(158, 71, 53, 0.045) !important;
-          border-left: 2px solid var(--cream-accent) !important;
-          border-radius: 0 7px 7px 0 !important;
-          padding: 5px 10px !important;
-        }
-        hr {
-          border: none !important;
-          border-top: 1px solid var(--cream-hairline-strong) !important;
-        }
       `
       : t.trpgDecor === 'tavern'
       ? `
@@ -2045,8 +2105,9 @@
         box-shadow: ${t.panelShadow} !important;
       }
 
-      /* 少女乌托邦条纹/蕾丝、跑团氛围装饰、首行缩进、IGS 短信气泡皮肤、台词高亮 & 自定义贴图薄纱层 */
+      /* 少女乌托邦条纹/蕾丝、主题轻氛围晕、跑团氛围装饰、首行缩进、IGS 短信气泡皮肤、台词高亮 & 自定义贴图薄纱层 */
       ${utopiaDecorCSS}
+      ${ambientDecorCSS}
       ${laceBorderCSS}
       ${trpgDecorCSS}
       ${paragraphIndentCSS}
@@ -3418,12 +3479,15 @@
       if (incomingTs && lastAppliedSyncTs && incomingTs < lastAppliedSyncTs) return;
       if (incomingTs > lastAppliedSyncTs) lastAppliedSyncTs = incomingTs;
 
+      const resolvedIncomingTheme = typeof data.themeId === 'string'
+        ? (LEGACY_THEME_MAP[data.themeId] || data.themeId)
+        : '';
       const nextPrefs = data.prefs && typeof data.prefs === 'object'
         ? normalizePrefs(data.prefs)
         : normalizePrefs({
             ...prefs,
             enabled: typeof data.enabled === 'boolean' ? data.enabled : prefs.enabled,
-            theme: typeof data.themeId === 'string' && THEMES[data.themeId] ? data.themeId : prefs.theme
+            theme: resolvedIncomingTheme && THEMES[resolvedIncomingTheme] ? resolvedIncomingTheme : prefs.theme
           });
 
       let stateChanged = !prefsEqual(prefs, nextPrefs);
@@ -4215,7 +4279,7 @@
   }
 
   // =========================================================
-  // 迷你单色细线 SVG 悬浮切换面板（纯原生 DOM，零 innerHTML）
+  // 迷你单色细线 SVG 悬浮切换面板（纯原生 DOM 节点创建）
   // =========================================================
   let panelOpen = false;
   let lastTapAt = 0;
@@ -4276,11 +4340,6 @@
       // 翻开纸书（纸书黄页单色细线图标）
       add('path', { d: 'M3.5 6.5c2.8-.6 5.6 0 8.5 1.8 2.9-1.8 5.7-2.4 8.5-1.8v11.8c-2.8-.6-5.6 0-8.5 1.8-2.9-1.8-5.7-2.4-8.5-1.8V6.5Z' });
       add('path', { d: 'M12 8.3v11.8' });
-    } else if (iconType === 'd20') {
-      // 二十面骰（羊皮手记单色细线图标）
-      add('path', { d: 'M12 2.8L19.8 7.3v9.4L12 21.2l-7.8-4.5V7.3L12 2.8Z' });
-      add('path', { d: 'M12 7.2L16.4 14.8H7.6L12 7.2Z' });
-      add('path', { d: 'M12 2.8V7.2M19.8 16.7l-3.4-1.9M4.2 16.7l3.4-1.9' });
     } else if (iconType === 'flame') {
       // 烛火提灯（烛火酒馆单色细线图标）
       add('path', { d: 'M12 3.2c3.2 4 5.5 7 5.5 10.6a5.5 5.5 0 0 1-11 0c0-3.6 2.3-6.6 5.5-10.6Z' });
@@ -4295,10 +4354,28 @@
       // 西柚气泡切片
       add('circle', { cx: '12', cy: '12', r: '8.2' });
       add('path', { d: 'M12 3.8v16.4M3.8 12h16.4M6.2 6.2l11.6 11.6M17.8 6.2L6.2 17.8' });
-    } else if (iconType === 'velvet') {
-      // 黑丝绒菱形切面
-      add('path', { d: 'M12 3.2l7.6 8.8L12 20.8 4.4 12 12 3.2Z' });
-      add('path', { d: 'M12 7.2l4.2 4.8L12 16.8 7.8 12 12 7.2Z' });
+    } else if (iconType === 'echo') {
+      // 黑粉回响四芒星弦月
+      add('path', { d: 'M11.5 3.6c.7 3.8 1.9 5 5.7 5.7-3.8.7-5 1.9-5.7 5.7-.7-3.8-1.9-5-5.7-5.7 3.8-.7 5-1.9 5.7-5.7Z' });
+      add('path', { d: 'M18.2 14.8a3.8 3.8 0 0 1-5 5 3.1 3.1 0 0 0 5-5Z' });
+    } else if (iconType === 'cup') {
+      // 暖暖奶茶圆润奶茶杯与吸管
+      add('path', { d: 'M7 9h10l-1.1 9.8a2.2 2.2 0 0 1-2.2 2h-3.4a2.2 2.2 0 0 1-2.2-2L7 9Z' });
+      add('path', { d: 'M6 9h12' });
+      add('path', { d: 'M13.5 9L15 3.8l2.5-.6' });
+      add('circle', { cx: '10.2', cy: '16.8', r: '0.8' });
+      add('circle', { cx: '13.4', cy: '17.2', r: '0.8' });
+    } else if (iconType === 'mist') {
+      // 山间晚雾远山与轻雾线条
+      add('path', { d: 'M3.5 14.5l5-6.2 4.3 4.8 3.2-3.4 4.5 4.8' });
+      add('path', { d: 'M4.5 17.5h15' });
+      add('path', { d: 'M7 20.2h10' });
+    } else if (iconType === 'tea') {
+      // 小林一茶茶盏与嫩茶芽
+      add('path', { d: 'M5.5 11.2h11v3.2a5.5 5.5 0 0 1-11 0v-3.2Z' });
+      add('path', { d: 'M16.5 12.2h1.6a2.1 2.1 0 0 1 0 4.2h-1.8' });
+      add('path', { d: 'M8 20h6' });
+      add('path', { d: 'M11 8.5c0-2.1 1.4-3.6 3.5-4.1-.2 2.2-1.4 3.6-3.5 4.1Z' });
     } else if (iconType === 'strawberry') {
       // 草莓奶龙单色细线小草莓
       add('path', { d: 'M12 6.8c4.1 0 6.4 2.7 5.6 7.1-.7 3.7-3.4 6.7-5.6 6.7s-4.9-3-5.6-6.7c-.8-4.4 1.5-7.1 5.6-7.1Z' });
@@ -5253,7 +5330,7 @@
           })
         );
       } else {
-        const isTrpg = prefs.theme === 'parchment' || prefs.theme === 'tavern' || prefs.theme === 'paperbook';
+        const isTrpg = prefs.theme === 'tavern' || prefs.theme === 'paperbook';
         const nextTheme = isTrpg
           ? (prefs.theme === 'tavern' ? THEMES.paperbook : THEMES.tavern)
           : (prefs.theme === 'night' ? THEMES.sage : THEMES.night);
@@ -5722,8 +5799,8 @@
     if (typeof GM_registerMenuCommand !== 'function') return;
 
     if (IS_TOP) {
-      GM_registerMenuCommand('轮换皮肤：燕麦 / 乌托邦 / 雾夜 / 纸书 / 羊皮 / 酒馆', () => {
-        const order = ['sage', 'utopia', 'night', 'paperbook', 'parchment', 'tavern'];
+      GM_registerMenuCommand('轮换阅读皮肤（12 套）', () => {
+        const order = Object.keys(THEMES);
         const nextId = order[(order.indexOf(prefs.theme) + 1) % order.length];
         updatePrefs({ enabled: true, theme: nextId });
       });
